@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Préparation · Orisiline</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Préparation">
+<meta name="theme-color" content="#f4f2ee">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preload" as="image" href="../logo.webp">
+<style>
+  :root { --green:#2E7D32; --orange:#E69138; --red:#C62828; --ink:#1d1d1f; --mute:#6b6b70; --bg:#f4f2ee; --card:#fff; --gold:#b8902a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; min-width:0; }
+  body { margin:0; font-family:-apple-system, "Segoe UI", Roboto, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:560px; margin:0 auto; padding:14px 14px 40px; }
+  .card { background:var(--card); border-radius:16px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:12px; }
+  button { font:inherit; border:0; border-radius:12px; padding:14px; font-weight:600; cursor:pointer; }
+  .big { width:100%; font-size:18px; background:var(--ink); color:#fff; }
+  .ghost { background:#ecebe7; color:var(--ink); }
+  .row { display:flex; gap:8px; }
+  input { font:inherit; width:100%; padding:13px 12px; border:1.5px solid #d6d4ce; border-radius:12px; background:#fff; font-size:17px; margin-bottom:10px; }
+  input:focus { outline:none; border-color:var(--ink); }
+  .hide { display:none !important; }
+  .err { color:var(--red); font-size:14px; min-height:18px; }
+  .spin { opacity:.6; pointer-events:none; }
+  .muted { color:var(--mute); font-size:13px; }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+
+  /* connexion */
+  .lhead { text-align:center; padding:40px 0 22px; }
+  .lhead img { width:110px; height:110px; display:block; margin:0 auto 8px; filter:drop-shadow(0 4px 10px rgba(0,0,0,.25)); }
+  .lhead h2 { margin:6px 0 6px; font-size:32px; font-weight:800; letter-spacing:-.5px;
+    background:linear-gradient(180deg,#e2bf5a,#9a7417); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { display:flex; align-items:center; justify-content:center; gap:10px; margin:0; color:#3d3a35; font-size:15px; font-weight:500; }
+  .sub::before, .sub::after { content:""; width:28px; height:1.5px; background:#c9a43b; border-radius:2px; }
+
+  /* en-tête */
+  header { display:flex; align-items:center; justify-content:space-between; margin:4px 2px 14px; gap:8px; }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .brand img { width:40px; height:40px; }
+  .brand b { display:block; font-size:18px; letter-spacing:-.3px; line-height:1; }
+  .brand small { color:var(--gold); font-weight:700; letter-spacing:3px; font-size:11px; }
+  .chip { display:flex; align-items:center; gap:8px; background:#fff; border-radius:999px; padding:5px 6px 5px 5px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .av { width:34px; height:34px; border-radius:50%; background:#1d1d1f; color:#d4af37; display:grid; place-items:center; font-weight:700; flex:none; }
+  .chip .nm { font-size:14px; font-weight:600; line-height:1.1; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chip .nm small { display:block; font-weight:400; color:var(--green); font-size:11px; }
+  .out { width:34px; height:34px; border-radius:50%; background:#f1efeb; display:grid; place-items:center; padding:0; flex:none; }
+  .out svg { width:18px; height:18px; }
+
+  /* compteurs + actualiser */
+  .top { display:flex; gap:8px; align-items:stretch; margin-bottom:12px; }
+  .stats { flex:1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .stat { background:#fff; border-radius:14px; padding:10px 4px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .stat b { display:block; font-size:26px; line-height:1.1; }
+  .stat small { color:var(--mute); font-size:12px; }
+  .stat.main { background:#1d1d1f; color:#fff; } .stat.main small { color:#e9c96a; }
+  .rf { flex:none; width:54px; border-radius:14px; background:#fff; display:grid; place-items:center; padding:0; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .rf svg { width:22px; height:22px; }
+  .rf.go svg { animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .upd { text-align:right; margin:-4px 4px 10px; }
+
+  /* liste */
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#e7e5e0; padding:4px; border-radius:14px; margin-bottom:12px; }
+  .tabs button { background:transparent; padding:11px; font-size:15px; color:var(--mute); }
+  .tabs button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .order { display:flex; gap:12px; align-items:flex-start; background:#fff; border-radius:14px; padding:14px; margin-bottom:8px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .order.new { animation:flash 2.5s ease-out; }
+  @keyframes flash { 0% { background:#fff3c4; } 100% { background:#fff; } }
+  .num { flex:none; width:30px; height:30px; border-radius:50%; background:#f1efeb; display:grid; place-items:center; font-weight:700; font-size:13px; color:var(--mute); }
+  .op { flex:1; font-size:17px; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+  .oside { flex:none; text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  .price { font-size:18px; font-weight:800; white-space:nowrap; }
+  .price small { font-size:12px; font-weight:600; color:var(--mute); }
+  .tag { font-size:12px; font-weight:700; border-radius:999px; padding:3px 9px; white-space:nowrap; }
+  .tag.Agadir { background:#1d1d1f; color:#e9c96a; } .tag.Étranger { background:#1565c0; color:#fff; }
+  .tag.Ma7al { background:#2E7D32; color:#fff; } .tag.Échange { background:#6A4FB3; color:#fff; }
+  .sent { font-size:11px; color:var(--mute); }
+  .sum li { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #eee; font-size:15px; }
+  .sum li:last-child { border-bottom:0; }
+  .sum li b { flex:none; font-size:17px; }
+  ul { list-style:none; padding:0; margin:0; }
+  .empty { text-align:center; padding:30px 10px; color:var(--mute); }
+
+  .sheet { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:flex-end; justify-content:center; z-index:9; }
+  .sheet .box { background:#fff; width:100%; max-width:560px; border-radius:20px 20px 0 0; padding:20px 16px 28px; }
+  .sheet h3 { margin:0 0 4px; } .sheet p { margin:0 0 16px; color:var(--mute); }
+  .danger { background:#C62828; color:#fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Connexion -->
+  <section id="login" class="hide">
+    <div class="lhead">
+      <img src="../logo.webp" alt="Coopérative Orisiline">
+      <h2>Préparation</h2>
+      <p class="sub"><span>Commandes confirmées à préparer</span></p>
+    </div>
+    <div class="card">
+      <input id="uid" placeholder="Identifiant" autocomplete="username" autocapitalize="none">
+      <input id="pwd" type="password" placeholder="Mot de passe" autocomplete="current-password">
+      <div class="err" id="lerr"></div>
+      <button class="big" id="lbtn" onclick="doLogin()">Se connecter</button>
+    </div>
+  </section>
+
+  <!-- Application -->
+  <section id="app" class="hide">
+    <header>
+      <div class="brand"><img src="../logo.webp" alt="Coopérative Orisiline"><div><b>Orisiline</b><small>PRÉPARATION</small></div></div>
+      <div class="chip"><span class="av" id="uav">·</span><span class="nm"><span id="uname"></span><small>● Connecté</small></span>
+        <button class="out" onclick="$('sheet').classList.remove('hide')" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" fill="none" stroke="#C62828" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button></div>
+    </header>
+
+    <div class="top">
+      <div class="stats">
+        <div class="stat main"><b id="sConf">–</b><small>à préparer</small></div>
+        <div class="stat"><b id="sCours">–</b><small>en cours</small></div>
+        <div class="stat"><b id="sPdr">–</b><small>pas de réponse</small></div>
+      </div>
+      <button class="rf" id="rfBtn" onclick="load(true)" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+    </div>
+    <p class="muted upd" id="upd"></p>
+
+    <div class="tabs"><button id="tList" class="on" onclick="tab('list')">📦 Commandes</button><button id="tSum" onclick="tab('sum')">🧮 Total par produit</button></div>
+
+    <div id="vList"></div>
+    <div id="vSum" class="card sum hide"><ul id="sumList"></ul></div>
+  </section>
+</div>
+
+<div class="sheet hide" id="sheet" onclick="if(event.target===this)this.classList.add('hide')">
+  <div class="box"><h3>Se déconnecter ?</h3><p>Il faudra entrer l'identifiant et le mot de passe pour revenir.</p>
+    <div class="row"><button class="ghost" style="flex:1" onclick="$('sheet').classList.add('hide')">Annuler</button><button class="danger" style="flex:1" onclick="$('sheet').classList.add('hide');doLogout()">Se déconnecter</button></div></div>
+</div>
+
+<script>
+{
+/* Lien de l'application web Apps Script de la feuille « Préparation » (se termine par /exec) */
+const SERVER = 'COLLER_ICI_LE_LIEN_EXEC';
+
+const $ = id => document.getElementById(id);
+window.$ = $;
+const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } },
+                set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let TOKEN = store.get('pt'), DATA = null, SEEN = null, busy = false;
+
+function api(fn, ...args){
+  return fetch(SERVER, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}) })
+    .then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error || 'Erreur'); return j.data; });
+}
+function show(id){ $('login').classList.toggle('hide', id !== 'login'); $('app').classList.toggle('hide', id !== 'app'); }
+function onErr(e){
+  if (String(e && e.message || e).indexOf('LOGIN') >= 0) { TOKEN = ''; store.del('pt'); show('login'); return; }
+  $('upd').textContent = '⚠️ Pas de connexion — réessai automatique';
+}
+
+window.doLogin = function(){
+  const b = $('lbtn'); b.classList.add('spin'); $('lerr').textContent = '';
+  api('login', $('uid').value, $('pwd').value).then(r => {
+    b.classList.remove('spin');
+    if (!r.ok) { $('lerr').textContent = r.msg; return; }
+    TOKEN = r.token; store.set('pt', TOKEN); store.set('pn', r.name); $('pwd').value = ''; start();
+  }).catch(e => { b.classList.remove('spin'); $('lerr').textContent = 'Pas de connexion au serveur (' + e.message + ')'; });
+};
+$('pwd').addEventListener('keydown', e => { if (e.key === 'Enter') window.doLogin(); });
+window.doLogout = function(){ api('logout', TOKEN).catch(() => {}); TOKEN = ''; store.del('pt'); show('login'); };
+
+window.tab = function(t){
+  $('tList').classList.toggle('on', t === 'list'); $('tSum').classList.toggle('on', t === 'sum');
+  $('vList').classList.toggle('hide', t !== 'list'); $('vSum').classList.toggle('hide', t !== 'sum');
+};
+
+function setName(n){ $('uname').textContent = n || ''; $('uav').textContent = (n || '?').trim().charAt(0).toUpperCase(); }
+
+window.load = function(manual){
+  if (busy || !TOKEN) return; busy = true;
+  const b = $('rfBtn'); if (manual) b.classList.add('go');
+  api('getOrders', TOKEN).then(d => { DATA = d; draw(); }).catch(onErr).finally(() => { busy = false; b.classList.remove('go'); });
+};
+
+function key(o){ return o.p + '|' + o.prix + '|' + o.tag + '|' + o.day; }
+function draw(){
+  const d = DATA, list = d.orders;
+  $('sConf').textContent = list.length; $('sCours').textContent = d.enCours; $('sPdr').textContent = d.pasRep;
+  $('upd').textContent = 'Mis à jour à ' + d.at;
+  // nouvelles commandes depuis le dernier affichage → surlignées
+  const counts = {}; (SEEN || []).forEach(k => counts[k] = (counts[k] || 0) + 1);
+  const isNew = list.map(o => { const k = key(o); if (SEEN && !(counts[k] > 0)) return true; counts[k] = (counts[k] || 0) - 1; return false; });
+  SEEN = list.map(key);
+  $('vList').innerHTML = list.length ? list.map((o, i) => `
+    <div class="order${isNew[i] ? ' new' : ''}">
+      <span class="num">${i + 1}</span>
+      <div class="op" dir="auto">${esc(o.p)}</div>
+      <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent">envoyée</span>' : ''}</div>
+    </div>`).join('') : '<div class="card empty">Aucune commande confirmée pour le moment.</div>';
+  // total par produit
+  const g = {}; list.forEach(o => { const k = o.p.replace(/\s+/g, ' ').trim(); g[k] = (g[k] || 0) + 1; });
+  const rows = Object.entries(g).sort((a, b) => b[1] - a[1]);
+  $('sumList').innerHTML = rows.length ? rows.map(([p, n]) => `<li><span dir="auto">${esc(p)}</span><b>× ${n}</b></li>`).join('') : '<li class="muted">—</li>';
+}
+
+function start(){
+  show('app'); setName(store.get('pn'));
+  api('whoami', TOKEN).then(r => { setName(r.name); store.set('pn', r.name); }).catch(onErr);
+  window.load(true);
+}
+
+if (TOKEN) start(); else show('login');
+setInterval(() => { if (TOKEN && !document.hidden) window.load(false); }, 20000);           // toutes les 20 s
+document.addEventListener('visibilitychange', () => { if (!document.hidden && TOKEN) window.load(false); });
+}
+</script>
+</body>
+</html>
