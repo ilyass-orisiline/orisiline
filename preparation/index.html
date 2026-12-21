@@ -79,7 +79,9 @@
   .tag { font-size:12px; font-weight:700; border-radius:999px; padding:3px 9px; white-space:nowrap; }
   .tag.Agadir { background:#1d1d1f; color:#e9c96a; } .tag.Étranger { background:#1565c0; color:#fff; }
   .tag.Ma7al { background:#2E7D32; color:#fff; } .tag.Échange { background:#6A4FB3; color:#fff; }
-  .sent { font-size:11px; color:var(--mute); }
+  .sent { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:#fff; background:var(--green); border-radius:999px; padding:3px 9px 3px 7px; white-space:nowrap; }
+  .sent svg { width:13px; height:13px; }
+  .order.isSent { border-left:4px solid var(--green); }
   .sum li { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #eee; font-size:15px; }
   .sum li:last-child { border-bottom:0; }
   .sum li b { flex:none; font-size:17px; }
@@ -196,10 +198,10 @@ function draw(){
   const isNew = list.map(o => { const k = key(o); if (SEEN && !(counts[k] > 0)) return true; counts[k] = (counts[k] || 0) - 1; return false; });
   SEEN = list.map(key);
   $('vList').innerHTML = list.length ? list.map((o, i) => `
-    <div class="order${isNew[i] ? ' new' : ''}">
+    <div class="order${isNew[i] ? ' new' : ''}${o.sent ? ' isSent' : ''}">
       <span class="num">${i + 1}</span>
       <div class="op" dir="auto">${esc(o.p)}</div>
-      <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent">envoyée</span>' : ''}</div>
+      <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
     </div>`).join('') : '<div class="card empty">Aucune commande confirmée pour le moment.</div>';
   // total par produit
   const g = {}; list.forEach(o => { const k = o.p.replace(/\s+/g, ' ').trim(); g[k] = (g[k] || 0) + 1; });
