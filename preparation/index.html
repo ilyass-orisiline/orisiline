@@ -73,6 +73,10 @@
   @keyframes flash { 0% { background:#fff3c4; } 100% { background:#fff; } }
   .num { flex:none; width:30px; height:30px; border-radius:50%; background:#f1efeb; display:grid; place-items:center; font-weight:700; font-size:13px; color:var(--mute); }
   .op { flex:1; font-size:17px; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+  .op .t { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .order.open .op .t { display:block; -webkit-line-clamp:unset; }
+  .more { display:none; margin-top:4px; font-size:12px; font-weight:600; color:#1565c0; }
+  .order.long { cursor:pointer; } .order.long .more { display:block; }
   .oside { flex:none; text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
   .price { font-size:18px; font-weight:800; white-space:nowrap; }
   .price small { font-size:12px; font-weight:600; color:var(--mute); }
@@ -153,6 +157,13 @@ const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch(e){ 
                 set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let TOKEN = store.get('pt'), DATA = null, SEEN = null, busy = false;
+const OPEN = new Set();                                            // commandes dépliées (restent ouvertes après actualisation)
+$('vList').addEventListener('click', e => {
+  const el = e.target.closest('.order.long'); if (!el) return;
+  const k = el.dataset.k, open = !el.classList.contains('open');
+  el.classList.toggle('open', open); open ? OPEN.add(k) : OPEN.delete(k);
+  el.querySelector('.more').textContent = open ? '▴ Réduire' : '▾ Appuyer pour voir tout';
+});
 
 function api(fn, ...args){
   return fetch(SERVER, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}) })
@@ -201,11 +212,16 @@ function draw(){
   const isNew = list.map(o => { const k = key(o); if (SEEN && !(counts[k] > 0)) return true; counts[k] = (counts[k] || 0) - 1; return false; });
   SEEN = list.map(key);
   $('vList').innerHTML = list.length ? list.map((o, i) => `
-    <div class="order${isNew[i] ? ' new' : ''}${o.sent ? ' isSent' : ''}">
+    <div class="order${isNew[i] ? ' new' : ''}${o.sent ? ' isSent' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
       <span class="num">${i + 1}</span>
-      <div class="op" dir="auto">${esc(o.p)}</div>
+      <div class="op"><div class="t" dir="auto">${esc(o.p)}</div><span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
       <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
     </div>`).join('') : '<div class="card empty">Aucune commande confirmée pour le moment.</div>';
+  // produits longs : 2 lignes, appui pour tout voir
+  document.querySelectorAll('#vList .order').forEach(el => {
+    const t = el.querySelector('.t');
+    if (el.classList.contains('open') || t.scrollHeight > t.clientHeight + 2) el.classList.add('long');
+  });
   // total par produit
   const g = {}; list.forEach(o => { const k = o.p.replace(/\s+/g, ' ').trim(); g[k] = (g[k] || 0) + 1; });
   const rows = Object.entries(g).sort((a, b) => b[1] - a[1]);
