@@ -87,6 +87,9 @@
   .price small { font-size:12px; font-weight:600; color:var(--mute); }
   .tag { font-size:12px; font-weight:700; border-radius:999px; padding:3px 9px; white-space:nowrap; }
   .tag.Agadir { background:#1d1d1f; color:#e9c96a; } .tag.Étranger { background:#1565c0; color:#fff; }
+  .order.isEdit { box-shadow:inset 4px 0 0 #D97706, 0 1px 3px rgba(0,0,0,.06); }
+  .edb { display:inline-block; background:#FEF3C7; color:#92400E; font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; margin-bottom:5px; }
+  .old { margin-top:5px; font-size:12.5px; color:#92400E; text-decoration:line-through; text-decoration-color:rgba(146,64,14,.5); }
   .tag.Ma7al { background:#2E7D32; color:#fff; } .tag.Échange { background:#6A4FB3; color:#fff; }
   .sent { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:#fff; background:var(--green); border-radius:999px; padding:3px 9px 3px 7px; white-space:nowrap; }
   .sent svg { width:13px; height:13px; }
@@ -261,9 +264,9 @@ function draw(){
   const isNew = list.map(o => { const k = key(o); if (SEEN && !(counts[k] > 0)) return true; counts[k] = (counts[k] || 0) - 1; return false; });
   SEEN = list.map(key);
   $('vList').innerHTML = list.length ? list.map((o, i) => `
-    <div class="order${isNew[i] ? ' new' : ''}${o.sent ? ' isSent' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
+    <div class="order${isNew[i] ? ' new' : ''}${o.edit ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
       <span class="num">${i + 1}</span>
-      <div class="op"><div class="t" dir="auto">${esc(o.p)}</div><span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
+      <div class="op">${o.edit ? `<div class="edb">✏️ Modifiée à ${esc(o.edit.at)}</div>` : ''}<div class="t" dir="auto">${esc(o.p)}</div>${o.edit ? `<div class="old" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}<span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
       <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
     </div>`).join('') : '<div class="card empty">Aucune commande confirmée pour le moment.</div>';
   // produits longs : 2 lignes, appui pour tout voir
