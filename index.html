@@ -103,10 +103,17 @@
   li .c .k { font-size:12px; }
   .bon { border:2px solid #E69138; background:#FFF8EC; }
   .bon h3 { margin:0 0 2px; font-size:17px; } .bon p { margin:0 0 10px; color:#7a5a20; font-size:14px; }
-  .bon.set { border:0; background:#fff; display:flex; align-items:center; gap:10px; padding:12px 14px; }
+  .bon.set { border:0; background:#fff; padding:12px 14px; }
+  .bon.set .bt { display:flex; align-items:center; gap:10px; }
+  .prog { margin-top:10px; } .prog .pl { display:flex; align-items:baseline; gap:6px; margin-bottom:6px; }
+  .prog .pl b { font-size:26px; letter-spacing:-.5px; } .prog .pl span { color:var(--mute); font-size:14px; }
+  .bar { height:10px; border-radius:6px; background:#ecebe7; overflow:hidden; } .bar i { display:block; height:100%; width:0; background:#E69138; border-radius:6px; transition:width .3s; }
+  .prog.done .bar i { background:var(--green); } .prog.done .pl b, .prog.done .pl span { color:var(--green); font-weight:700; }
+  .prog.over .bar i { background:var(--red); } .prog.over .pl b, .prog.over .pl span { color:var(--red); font-weight:700; }
+  .more { margin-top:8px; font-size:12px; color:var(--mute); } .more:empty { display:none; }
   .bon.set .ic { width:40px; height:40px; border-radius:12px; background:#E8F5E9; display:grid; place-items:center; font-size:20px; flex:none; }
   .bon.set .tx { flex:1; min-width:0; } .bon.set .tx small { display:block; color:var(--mute); font-size:12px; }
-  .bon.set .tx b { font-size:17px; letter-spacing:.5px; word-break:break-all; }
+  .bon.set .tx b { font-size:15px; letter-spacing:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
   .bon.set button { padding:9px 12px; font-size:13px; }
   .cands { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .cands button { padding:8px 12px; font-size:15px; background:#fff; border:1.5px solid #E69138; color:#1d1d1f; }
   .locked { opacity:.4; pointer-events:none; filter:grayscale(1); }
@@ -160,8 +167,9 @@
     <div class="card bon" id="bonBox" style="margin-bottom:12px">
       <h3>📄 Bon de retour du jour</h3>
       <p>Obligatoire avant de scanner : tapez ou prenez en photo le numéro « Bon de retour : BRC-… » écrit en haut du papier Coliix.</p>
-      <div class="row">
-        <input id="bonIn" placeholder="BRC-051226-0403440-60-2076" autocapitalize="characters" onkeydown="if(event.key==='Enter'){saveBon()}">
+      <input id="bonIn" placeholder="BRC-051226-0403440-60-2076" autocapitalize="characters" onkeydown="if(event.key==='Enter'){$('bonNb').focus()}">
+      <div class="row" style="margin-top:8px">
+        <input id="bonNb" type="number" inputmode="numeric" min="1" placeholder="Nombre de colis (ex. 8)" onkeydown="if(event.key==='Enter'){saveBon()}">
         <button onclick="saveBon()">OK</button>
       </div>
       <button class="big ghost" id="bonCam" style="margin-top:8px" onclick="$('bonPhoto').click()">📸 Photo du numéro du bon</button>
@@ -171,8 +179,10 @@
       <button class="ghost hide" id="bonCancel" style="margin-top:8px;width:100%" onclick="cancelBon()">Annuler</button>
     </div>
     <div class="card bon set hide" id="bonSet" style="margin-bottom:12px">
-      <span class="ic">📄</span><span class="tx"><small>Bon de retour du jour</small><b id="bonVal"></b><small id="bonMore"></small></span>
-      <button class="ghost" onclick="newBon()">+ Autre bon</button>
+      <div class="bt"><span class="ic">📄</span><span class="tx"><small>Bon de retour du jour</small><b id="bonVal"></b></span>
+      <button class="ghost" onclick="newBon()">+ Autre bon</button></div>
+      <div class="prog"><div class="pl"><b id="bonCnt">0/0</b> <span id="bonLbl">scannés</span></div><div class="bar"><i id="bonBar"></i></div></div>
+      <div id="bonMore" class="more"></div>
     </div>
     <div id="scanZone">
     <div class="stats" style="margin-bottom:12px">
@@ -243,30 +253,42 @@ function start(){ show('app'); drawBon(); refresh(); }
 
 /* ---------- bon de retour (obligatoire chaque jour) ---------- */
 const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
-let BONS = [], BON = '', bonEditing = false;
-(function(){ try { const b = JSON.parse(store.get('rbon') || '{}'); if (b.d === todayKey()) { BON = b.v || ''; BONS = b.all || (BON ? [BON] : []); } } catch(e){} })();
+let BONS = [], BON = '', bonEditing = false;      // BONS = [{ref, colis, scanned}], BON = bon en cours
+(function(){ try { const b = JSON.parse(store.get('rbon') || '{}'); if (b.d === todayKey() && Array.isArray(b.all) && (!b.all.length || typeof b.all[0] === 'object')) { BON = b.v || ''; BONS = b.all; } } catch(e){} })();
 function keepBon(){ store.set('rbon', JSON.stringify({d: todayKey(), v: BON, all: BONS})); }
+const curBon = () => BONS.find(b => b.ref === BON);
 function drawBon(){
-  if (BON && store.get('rbon') && JSON.parse(store.get('rbon')).d !== todayKey()) { BON = ''; BONS = []; }   // nouveau jour → nouveau bon
+  try { if (BON && JSON.parse(store.get('rbon') || '{}').d !== todayKey()) { BON = ''; BONS = []; } } catch(e){}   // nouveau jour → nouveau bon
   const need = !BON || bonEditing;
   $('bonBox').classList.toggle('hide', !need); $('bonSet').classList.toggle('hide', need);
   $('bonCancel').classList.toggle('hide', !(bonEditing && BON));
   $('scanZone').classList.toggle('locked', !BON);
   if (!BON && scanning) stopCam();
   $('bonVal').textContent = BON;
-  const others = BONS.filter(b => b !== BON);
-  $('bonMore').textContent = others.length ? 'Aussi aujourd\'hui : ' + others.join(', ') : '';
+  const c = curBon() || {colis: 0, scanned: 0}, n = c.scanned, t = c.colis;
+  $('bonCnt').textContent = n + '/' + t;
+  $('bonLbl').textContent = n > t ? 'scannés — plus que sur le bon !' : n === t && t ? 'scannés ✓ Bon complet' : 'scannés';
+  $('bonBar').style.width = (t ? Math.min(100, n / t * 100) : 0) + '%';
+  $('bonSet').querySelector('.prog').className = 'prog' + (n > t ? ' over' : n === t && t ? ' done' : '');
+  const others = BONS.filter(b => b.ref !== BON);
+  $('bonMore').textContent = others.length ? 'Aussi aujourd\'hui : ' + others.map(b => b.ref + ' (' + b.scanned + '/' + b.colis + ')').join(' · ') : '';
 }
-function newBon(){ bonEditing = true; $('bonIn').value = ''; $('bonCands').innerHTML = ''; $('bonNote').textContent = ''; drawBon(); $('bonIn').focus(); }
+function bonPlus(ref){                              // un colis de plus scanné avec ce bon (réponse instantanée)
+  const b = BONS.find(x => x.ref === ref); if (!b) return;
+  b.scanned++; keepBon(); drawBon();
+  if (b.scanned === b.colis) setTimeout(() => showResult({kind:'ok', title:'Bon complet ✓', code:b.ref, text:'Les ' + b.colis + ' colis de ce bon sont scannés.'}), 1200);
+}
+function newBon(){ bonEditing = true; $('bonIn').value = ''; $('bonNb').value = ''; $('bonCands').innerHTML = ''; $('bonNote').textContent = ''; drawBon(); $('bonIn').focus(); }
 function cancelBon(){ bonEditing = false; drawBon(); }
 function saveBon(){
-  const v = normBon($('bonIn').value);
+  const v = normBon($('bonIn').value), nb = parseInt($('bonNb').value, 10);
   if (v.replace(/[^A-Z0-9]/g, '').length < 3) { $('bonNote').textContent = '⚠️ Numéro trop court.'; return; }
+  if (!(nb > 0)) { $('bonNote').textContent = '⚠️ Indiquez le nombre de colis écrit sur le bon (« Colis : … »).'; $('bonNb').focus(); return; }
   $('bonNote').textContent = 'Enregistrement…';
-  api('setBon', TOKEN, v).then(r => {
+  api('setBon', TOKEN, v, nb).then(r => {
     if (!r.ok) { $('bonNote').textContent = '⚠️ ' + r.msg; return; }
-    BON = r.ref; BONS = r.bons || [r.ref]; bonEditing = false; keepBon();
-    $('bonIn').value = ''; $('bonCands').innerHTML = ''; $('bonNote').textContent = '';
+    BON = r.ref; BONS = r.bons || []; bonEditing = false; keepBon();
+    $('bonIn').value = ''; $('bonNb').value = ''; $('bonCands').innerHTML = ''; $('bonNote').textContent = '';
     drawBon(); sound('ok');
   }).catch(e => { $('bonNote').textContent = '⚠️ ' + (e.message || e); if (String(e.message).indexOf('LOGIN') >= 0) fail(e); });
 }
@@ -303,10 +325,12 @@ function bonFromPhoto(inp){
   const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
   $('bonCands').innerHTML = ''; $('bonNote').textContent = '⏳ Lecture du numéro… (quelques secondes)'; $('bonCam').classList.add('spin');
   Promise.all([loadOcr(), shrink(f)]).then(([T, img]) => T.recognize(img, 'eng')).then(res => {
-    const c = findBon(res && res.data && res.data.text);
+    const txt = res && res.data && res.data.text || '', c = findBon(txt);
+    const nm = String(txt).replace(/[Oo]/g, '0').match(/C0L[1I]S\s*[:;.]?\s*(\d{1,3})/i);
+    if (nm) $('bonNb').value = nm[1];
     if (!c.length) { $('bonNote').textContent = '⚠️ Numéro non lu. Reprenez la photo bien à plat, de près, ou tapez-le.'; return; }
     $('bonIn').value = c[0];
-    $('bonNote').textContent = c.length > 1 ? 'Touchez le bon numéro, vérifiez-le puis appuyez sur OK :' : '✓ Numéro lu. Vérifiez-le avec le papier puis appuyez sur OK.';
+    $('bonNote').textContent = c.length > 1 ? 'Touchez le bon numéro, vérifiez-le puis appuyez sur OK :' : '✓ Numéro' + (nm ? ' et nombre de colis lus' : ' lu') + '. Vérifiez avec le papier' + (nm ? '' : ', tapez le nombre de colis') + ' puis appuyez sur OK.';
     if (c.length > 1) $('bonCands').innerHTML = c.slice(0, 4).map(w => `<button onclick="$('bonIn').value='${esc(w)}'">${esc(w)}</button>`).join('');
   }).catch(e => { $('bonNote').textContent = '⚠️ ' + (e.message || e) + ' : tapez le numéro.'; })
     .finally(() => $('bonCam').classList.remove('spin'));
@@ -325,7 +349,8 @@ function refresh(force){
     if (Array.isArray(s.todoList)) TODO = s.todoList.filter(t => !QUEUE.some(q => codeMatch(t.c, q.c)));
     if (Array.isArray(s.scanned)) { SCANNED = new Set(s.scanned.map(cleanCode)); QUEUE.forEach(q => SCANNED.add(cleanCode(q.c))); }
     if (Array.isArray(s.bons)) {                                          // bons du jour connus de la feuille
-      BONS = s.bons.slice(); if (BON && !BONS.includes(BON)) BON = ''; if (!BON && BONS.length) BON = BONS[BONS.length - 1]; keepBon(); drawBon();
+      BONS = s.bons.map(b => Object.assign({}, b, { scanned: b.scanned + QUEUE.filter(q => q.b === b.ref).length }));
+      if (BON && !curBon()) BON = ''; if (!BON && BONS.length) BON = BONS[BONS.length - 1].ref; keepBon(); drawBon();
     }
     $('uname').textContent = s.name; $('uav').textContent = (s.name || '?').trim().charAt(0).toUpperCase(); $('sTodo').textContent = s.todo; $('sToday').textContent = s.today;
     $('recent').innerHTML = s.recent.length ? s.recent.map(x =>
@@ -415,7 +440,7 @@ function submit(code){
     }
     const t = TODO.find(x => codeMatch(x.c, c));
     if (t) {                                                            // colis attendu : vert tout de suite
-      TODO = TODO.filter(x => x !== t); SCANNED.add(cleanCode(t.c)); QUEUE.push({c: t.c, b: BON});
+      TODO = TODO.filter(x => x !== t); SCANNED.add(cleanCode(t.c)); QUEUE.push({c: t.c, b: BON}); bonPlus(BON);
       $('sTodo').textContent = Math.max(0, (+$('sTodo').textContent || 0) - 1);
       $('sToday').textContent = (+$('sToday').textContent || 0) + 1;
       showResult({kind:'ok', title:'Retour reçu ✓', nom:t.n, code:t.c, ville:t.v, produit:t.p, status:t.s, text:'Enregistrement dans la feuille…'});
@@ -424,7 +449,8 @@ function submit(code){
   }
   busy = true;                                                          // colis inconnu : on attend la feuille
   showResult({kind:'again', title:'Recherche…', code:code, text:''});
-  api('scanCode', TOKEN, code, BON).then(r => { busy=false; if (r.code) SCANNED.add(cleanCode(r.code)); showResult(r); refresh(); }).catch(e => { busy=false; fail(e); });
+  const bb = BON;
+  api('scanCode', TOKEN, code, bb).then(r => { busy=false; if (r.code) SCANNED.add(cleanCode(r.code)); showResult(r); if (['ok','old','check'].includes(r.kind)) bonPlus(bb); refresh(); }).catch(e => { busy=false; fail(e); });
 }
 function sendManual(){ const v = $('manual').value; $('manual').value=''; lastCode=''; submit(v); }
 
@@ -500,8 +526,8 @@ function drawHist(){
     const n = k => g.list.filter(x => x.kind === k).length;
     const ok = n('ok') + n('old');
     const parts = [ok ? '✅ ' + ok : '', n('check') ? '⚠️ ' + n('check') : ''].filter(Boolean).join(' · ');
-    const bons = (HIST.bons && HIST.bons[g.d] || []).slice();
-    g.list.forEach(x => { if (x.bon && !bons.includes(x.bon)) bons.push(x.bon); });
+    const bons = (HIST.bons && HIST.bons[g.d] || []).map(b => typeof b === 'string' ? b : b.ref + (b.colis ? ' · ' + b.scanned + '/' + b.colis + (b.scanned === b.colis ? ' ✓' : b.scanned < b.colis ? ' ⚠️ manque ' + (b.colis - b.scanned) : ' ⚠️') : ''));
+    g.list.forEach(x => { if (x.bon && !bons.some(b => b.indexOf(x.bon) === 0)) bons.push(x.bon); });
     return `<div class="day"><b>${esc(dayLabel(g.d, HIST.today))}</b><span>${g.list.length} colis · ${parts}</span></div>
       <div class="daybon ${bons.length ? '' : 'miss'}">📄 ${bons.length ? 'Bon de retour : ' + bons.map(esc).join(' · ') : 'Pas de bon de retour'}</div>
       <div class="card hcard"><ul>${g.list.map(x =>
