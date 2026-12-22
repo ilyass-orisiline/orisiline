@@ -110,7 +110,11 @@
   .bar { height:10px; border-radius:6px; background:#ecebe7; overflow:hidden; } .bar i { display:block; height:100%; width:0; background:#E69138; border-radius:6px; transition:width .3s; }
   .prog.done .bar i { background:var(--green); } .prog.done .pl b, .prog.done .pl span { color:var(--green); font-weight:700; }
   .prog.over .bar i { background:var(--red); } .prog.over .pl b, .prog.over .pl span { color:var(--red); font-weight:700; }
-  .more { margin-top:8px; font-size:12px; color:var(--mute); } .more:empty { display:none; }
+  .more { margin-top:10px; font-size:12px; color:var(--mute); } .more:empty { display:none; }
+  .obons { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+  .obons button { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#f4f2ee; color:var(--ink); padding:9px 12px; font-size:13px; border-radius:10px; text-align:left; }
+  .obons button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .obons button b { flex:none; color:#E69138; }
+  .obons button.ok b { color:var(--green); } .obons button.bad b { color:var(--red); }
   .bon.set .ic { width:40px; height:40px; border-radius:12px; background:#E8F5E9; display:grid; place-items:center; font-size:20px; flex:none; }
   .bon.set .tx { flex:1; min-width:0; } .bon.set .tx small { display:block; color:var(--mute); font-size:12px; }
   .bon.set .tx b { font-size:15px; letter-spacing:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
@@ -271,8 +275,10 @@ function drawBon(){
   $('bonBar').style.width = (t ? Math.min(100, n / t * 100) : 0) + '%';
   $('bonSet').querySelector('.prog').className = 'prog' + (n > t ? ' over' : n === t && t ? ' done' : '');
   const others = BONS.filter(b => b.ref !== BON);
-  $('bonMore').textContent = others.length ? 'Aussi aujourd\'hui : ' + others.map(b => b.ref + ' (' + b.scanned + '/' + b.colis + ')').join(' · ') : '';
+  $('bonMore').innerHTML = others.length ? 'Autres bons du jour (touchez pour y passer) :<div class="obons">' + others.map(b =>
+    `<button class="${b.scanned === b.colis ? 'ok' : b.scanned > b.colis ? 'bad' : ''}" onclick="useBon('${esc(b.ref)}')"><span>${esc(b.ref)}</span><b>${b.scanned}/${b.colis}${b.scanned === b.colis ? ' ✓' : ''}</b></button>`).join('') + '</div>' : '';
 }
+function useBon(ref){ BON = ref; keepBon(); drawBon(); sound('ok'); }
 function bonPlus(ref){                              // un colis de plus scanné avec ce bon (réponse instantanée)
   const b = BONS.find(x => x.ref === ref); if (!b) return;
   b.scanned++; keepBon(); drawBon();
