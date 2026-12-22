@@ -159,9 +159,9 @@
     <div id="vScan">
     <div class="card bon" id="bonBox" style="margin-bottom:12px">
       <h3>📄 Bon de retour du jour</h3>
-      <p>Obligatoire avant de scanner : tapez ou prenez en photo le numéro du bon de retour Coliix.</p>
+      <p>Obligatoire avant de scanner : tapez ou prenez en photo le numéro « Bon de retour : BRC-… » écrit en haut du papier Coliix.</p>
       <div class="row">
-        <input id="bonIn" placeholder="N° du bon de retour" autocapitalize="characters" onkeydown="if(event.key==='Enter'){saveBon()}">
+        <input id="bonIn" placeholder="BRC-051226-0403440-60-2076" autocapitalize="characters" onkeydown="if(event.key==='Enter'){saveBon()}">
         <button onclick="saveBon()">OK</button>
       </div>
       <button class="big ghost" id="bonCam" style="margin-top:8px" onclick="$('bonPhoto').click()">📸 Photo du numéro du bon</button>
@@ -260,7 +260,7 @@ function drawBon(){
 function newBon(){ bonEditing = true; $('bonIn').value = ''; $('bonCands').innerHTML = ''; $('bonNote').textContent = ''; drawBon(); $('bonIn').focus(); }
 function cancelBon(){ bonEditing = false; drawBon(); }
 function saveBon(){
-  const v = $('bonIn').value.replace(/\s+/g, ' ').trim().toUpperCase();
+  const v = normBon($('bonIn').value);
   if (v.replace(/[^A-Z0-9]/g, '').length < 3) { $('bonNote').textContent = '⚠️ Numéro trop court.'; return; }
   $('bonNote').textContent = 'Enregistrement…';
   api('setBon', TOKEN, v).then(r => {
@@ -274,18 +274,40 @@ function saveBon(){
 let ocrLib = null;
 function loadOcr(){ return ocrLib || (ocrLib = new Promise((ok, ko) => { const s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = () => ok(window.Tesseract); s.onerror = () => { ocrLib = null; ko(new Error('lecture indisponible')); }; document.head.appendChild(s); })); }
+/* Format Coliix : BRC-051226-0403440-60-2076 (date JJMMAA, puis 7, 2 et 4 chiffres) */
+function normBon(v){
+  const u = String(v || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  const fix = t => t.replace(/[OQD]/g, '0').replace(/[IL|!]/g, '1').replace(/Z/g, '2').replace(/S/g, '5').replace(/B/g, '8').replace(/G/g, '6').replace(/T/g, '7');
+  const digits = fix(u.replace(/^.*?BR[CG0O]?/, '')).replace(/\D/g, '');
+  if (digits.length === 19) return 'BRC-' + digits.slice(0,6) + '-' + digits.slice(6,13) + '-' + digits.slice(13,15) + '-' + digits.slice(15);
+  return u;
+}
+function findBon(txt){
+  txt = String(txt || '').toUpperCase();
+  const out = [];
+  // 1) après « BRC » ou « BON DE RETOUR »
+  const re = /(BR[CG0O]|RETOUR\s*[:;.]?)[\s\-–—_:.]*([0-9OQDILSZBGT|!][0-9OQDILSZBGT|!\s\-–—_.]{18,34})/g; let m;
+  while ((m = re.exec(txt))) { const b = normBon('BRC' + m[2]); if (/^BRC-\d{6}-\d{7}-\d{2}-\d{4}$/.test(b) && !out.includes(b)) out.push(b); }
+  // 2) n'importe quelle suite 6-7-2-4 chiffres
+  const re2 = /(\d{6})\s*[-–—_.]\s*(\d{7})\s*[-–—_.]\s*(\d{2})\s*[-–—_.]\s*(\d{4})/g;
+  while ((m = re2.exec(txt))) { const b = 'BRC-' + m.slice(1).join('-'); if (!out.includes(b)) out.push(b); }
+  return out;
+}
+function shrink(file){                       // photo réduite (2000 px) : lecture plus rapide
+  return new Promise(ok => { const img = new Image(); img.onload = () => { const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(1.4)'; x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); ok(c); };
+    img.onerror = () => ok(file); img.src = URL.createObjectURL(file); });
+}
 function bonFromPhoto(inp){
   const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
   $('bonCands').innerHTML = ''; $('bonNote').textContent = '⏳ Lecture du numéro… (quelques secondes)'; $('bonCam').classList.add('spin');
-  loadOcr().then(T => T.recognize(f, 'eng')).then(res => {
-    const txt = (res && res.data && res.data.text || '').toUpperCase();
-    const seen = new Set(), c = [];
-    (txt.match(/[A-Z0-9][A-Z0-9\-\/]{3,}[A-Z0-9]/g) || []).forEach(w => { if (/\d/.test(w) && w.replace(/\D/g,'').length >= 3 && !seen.has(w)) { seen.add(w); c.push(w); } });
-    c.sort((a, b) => (/^(BR|BON|RET|R)/.test(b) - /^(BR|BON|RET|R)/.test(a)) || b.replace(/\D/g,'').length - a.replace(/\D/g,'').length);
-    if (!c.length) { $('bonNote').textContent = '⚠️ Numéro non lu. Reprenez la photo plus près du numéro, ou tapez-le.'; return; }
-    $('bonNote').textContent = 'Touchez le bon numéro, vérifiez-le puis appuyez sur OK :';
-    $('bonCands').innerHTML = c.slice(0, 6).map(w => `<button onclick="$('bonIn').value='${esc(w)}';$('bonIn').focus()">${esc(w)}</button>`).join('');
+  Promise.all([loadOcr(), shrink(f)]).then(([T, img]) => T.recognize(img, 'eng')).then(res => {
+    const c = findBon(res && res.data && res.data.text);
+    if (!c.length) { $('bonNote').textContent = '⚠️ Numéro non lu. Reprenez la photo bien à plat, de près, ou tapez-le.'; return; }
     $('bonIn').value = c[0];
+    $('bonNote').textContent = c.length > 1 ? 'Touchez le bon numéro, vérifiez-le puis appuyez sur OK :' : '✓ Numéro lu. Vérifiez-le avec le papier puis appuyez sur OK.';
+    if (c.length > 1) $('bonCands').innerHTML = c.slice(0, 4).map(w => `<button onclick="$('bonIn').value='${esc(w)}'">${esc(w)}</button>`).join('');
   }).catch(e => { $('bonNote').textContent = '⚠️ ' + (e.message || e) + ' : tapez le numéro.'; })
     .finally(() => $('bonCam').classList.remove('spin'));
 }
