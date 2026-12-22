@@ -88,6 +88,7 @@
   .tag { font-size:12px; font-weight:700; border-radius:999px; padding:3px 9px; white-space:nowrap; }
   .tag.Agadir { background:#1d1d1f; color:#e9c96a; } .tag.Étranger { background:#1565c0; color:#fff; }
   .tag.Ma7al { background:#2E7D32; color:#fff; } .tag.Échange { background:#6A4FB3; color:#fff; }
+  .tag.Spe { background:#FFF3E0; color:#B45309; border:1px solid #F59E0B; }
   .sent { display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:#fff; background:var(--green); border-radius:999px; padding:3px 9px 3px 7px; white-space:nowrap; }
   .sent svg { width:13px; height:13px; }
   .order.isSent { border-left:4px solid var(--green); }
@@ -240,12 +241,20 @@ window.load = function(manual){
   api('getOrders', TOKEN).then(d => { DATA = d; draw(); }).catch(onErr).finally(() => { busy = false; b.classList.remove('go'); });
 };
 
+/* Commande spéciale : pas un produit simple — plusieurs produits (« , » ou « + »), « CMD », très longue,
+   ou un pack avec quelque chose en plus (ex. « باقة الربيع🍀 +zafrane », « باقة كنوز الطبيعة🎄 vip »). */
+function special(p){
+  p = String(p || '').replace(/[\u200b-\u200f\ufe0f]/g, '').replace(/\s+/g, ' ').trim();
+  if (/[,+،]/.test(p) || /^CMD\b/i.test(p) || p.length > 45) return true;
+  const m = p.match(/^باقة[^\p{Extended_Pictographic}]*\p{Extended_Pictographic}+/u);
+  return !!(m && p.slice(m[0].length).trim());
+}
 function key(o){ return o.p + '|' + o.prix + '|' + o.tag + '|' + o.day; }
 function draw(){
   const d = DATA;
-  // ordre : Agadir d'abord, puis Échange, puis Étranger, puis le reste (même ordre qu'avant dans chaque groupe)
-  const rank = t => ({ 'Agadir': 0, 'Échange': 1, 'Étranger': 2 })[t] ?? 3;
-  const list = d.orders.map((o, i) => [o, i]).sort((a, b) => rank(a[0].tag) - rank(b[0].tag) || a[1] - b[1]).map(x => x[0]);
+  // ordre : Agadir d'abord, puis les commandes spéciales (modifiées, gros, plusieurs produits), puis Étranger, puis le reste
+  const rank = o => o.tag === 'Agadir' ? 0 : special(o.p) ? 1 : o.tag === 'Étranger' ? 2 : 3;
+  const list = d.orders.map((o, i) => [o, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
   $('sConf').textContent = list.length; $('sCours').textContent = d.enCours; $('sPdr').textContent = d.pasRep;
   $('upd').textContent = 'Mis à jour à ' + d.at;
   // nouvelles commandes depuis le dernier affichage → surlignées
@@ -256,7 +265,7 @@ function draw(){
     <div class="order${isNew[i] ? ' new' : ''}${o.sent ? ' isSent' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
       <span class="num">${i + 1}</span>
       <div class="op"><div class="t" dir="auto">${esc(o.p)}</div><span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
-      <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
+      <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${special(o.p) ? '<span class="tag Spe">Spéciale</span>' : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
     </div>`).join('') : '<div class="card empty">Aucune commande confirmée pour le moment.</div>';
   // produits longs : 2 lignes, appui pour tout voir
   document.querySelectorAll('#vList .order').forEach(el => {
