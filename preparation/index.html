@@ -75,6 +75,10 @@
   .tabs button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
   .order { display:flex; gap:12px; align-items:flex-start; background:#fff; border-radius:14px; padding:14px; margin-bottom:8px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
   .order.new { animation:flash 2.5s ease-out; }
+  .order.unseen { box-shadow:inset 4px 0 0 #1E88E5, 0 1px 3px rgba(0,0,0,.06); background:#F3F8FF; }
+  .nb { display:inline-block; background:#1E88E5; color:#fff; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; margin:0 4px 5px 0; letter-spacing:.2px; }
+  .seenbar { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#E3F0FF; color:#0D47A1; border-radius:12px; padding:9px 12px; margin:0 0 10px; font-size:14px; font-weight:600; }
+  .seenbar button { background:#1E88E5; color:#fff; padding:7px 12px; font-size:13px; border-radius:9px; }
   @keyframes flash { 0% { background:#fff3c4; } 100% { background:#fff; } }
   .num { flex:none; width:30px; height:30px; border-radius:50%; background:#f1efeb; display:grid; place-items:center; font-weight:700; font-size:13px; color:var(--mute); }
   .op { flex:1; font-size:17px; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
@@ -146,6 +150,7 @@
 
     <div class="tabs"><button id="tList" class="on" onclick="tab('list')">📦 Commandes</button><button id="tSum" onclick="tab('sum')">🧮 Total par produit</button></div>
 
+    <div class="seenbar hide" id="seenBar"><span id="seenTxt"></span><button onclick="allSeen()">✓ Tout vu</button></div>
     <div id="vList"></div>
     <div id="vSum" class="card sum hide"><ul id="sumList"></ul></div>
   </section>
@@ -174,8 +179,17 @@ const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch(e){ 
                 set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let TOKEN = store.get('pt'), DATA = null, SEEN = null, busy = false;
+/* Vu / pas encore vu : gardé sur ce téléphone, pour chaque personne connectée */
+const seenKey = () => 'pseen_' + (store.get('pn') || 'x');
+let MINE = null;                                                     // commandes déjà vues par cette personne (liste de clés)
+function loadMine(){ try { MINE = JSON.parse(store.get(seenKey()) || 'null'); } catch(e){ MINE = null; } }
+function saveMine(){ store.set(seenKey(), JSON.stringify((MINE || []).slice(-800))); }
+function markSeen(k){ (MINE = MINE || []).push(k); saveMine(); }
+window.allSeen = function(){ MINE = (DATA ? DATA.orders : []).map(key); saveMine(); draw(); };
 const OPEN = new Set();                                            // commandes dépliées (restent ouvertes après actualisation)
 $('vList').addEventListener('click', e => {
+  const card = e.target.closest('.order'); if (!card) return;
+  if (card.classList.contains('unseen')) { markSeen(card.dataset.k); card.classList.remove('unseen'); const b = card.querySelector('.nb'); if (b) b.remove(); countUnseen(); }
   const el = e.target.closest('.order.long'); if (!el) return;
   const k = el.dataset.k, open = !el.classList.contains('open');
   el.classList.toggle('open', open); open ? OPEN.add(k) : OPEN.delete(k);
@@ -201,7 +215,7 @@ window.doLogin = function(){
   }).catch(e => { b.classList.remove('spin'); $('lerr').textContent = 'Pas de connexion au serveur (' + e.message + ')'; });
 };
 $('pwd').addEventListener('keydown', e => { if (e.key === 'Enter') window.doLogin(); });
-window.doLogout = function(){ api('logout', TOKEN).catch(() => {}); TOKEN = ''; store.del('pt'); store.del('pph'); PHOTO = ''; show('login'); };
+window.doLogout = function(){ api('logout', TOKEN).catch(() => {}); TOKEN = ''; MINE = null; store.del('pt'); store.del('pph'); PHOTO = ''; show('login'); };
 
 window.tab = function(t){
   $('tList').classList.toggle('on', t === 'list'); $('tSum').classList.toggle('on', t === 'sum');
@@ -253,6 +267,11 @@ function special(p){
   if (m) return !!p.slice(m[0].length).trim();
   return !/^باقة[^,+،\d]{0,30}$/.test(p);
 }
+function countUnseen(){
+  const n = document.querySelectorAll('#vList .order.unseen').length;
+  $('seenBar').classList.toggle('hide', !n);
+  $('seenTxt').textContent = n === 1 ? '● 1 commande pas encore vue' : '● ' + n + ' commandes pas encore vues';
+}
 function key(o){ return o.p + '|' + o.prix + '|' + o.tag + '|' + o.day; }
 function draw(){
   const d = DATA;
@@ -265,10 +284,16 @@ function draw(){
   const counts = {}; (SEEN || []).forEach(k => counts[k] = (counts[k] || 0) + 1);
   const isNew = list.map(o => { const k = key(o); if (SEEN && !(counts[k] > 0)) return true; counts[k] = (counts[k] || 0) - 1; return false; });
   SEEN = list.map(key);
+  if (MINE === null) loadMine();
+  if (MINE === null) { MINE = list.map(key); saveMine(); }            // première ouverture : tout compte comme vu
+  const mc = {}; MINE.forEach(k => mc[k] = (mc[k] || 0) + 1);
+  const unseen = list.map(o => { const k = key(o); if (mc[k] > 0) { mc[k]--; return false; } return true; });
+  const kept = {}; list.forEach((o, i) => { if (!unseen[i]) { const k = key(o); kept[k] = (kept[k] || 0) + 1; } });   // on oublie les commandes parties
+  MINE = Object.keys(kept).reduce((a, k) => a.concat(Array(kept[k]).fill(k)), []); saveMine();
   $('vList').innerHTML = list.length ? list.map((o, i) => `
-    <div class="order${isNew[i] ? ' new' : ''}${o.edit ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
+    <div class="order${isNew[i] ? ' new' : ''}${unseen[i] ? ' unseen' : ''}${o.edit ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
       <span class="num">${i + 1}</span>
-      <div class="op">${o.edit ? `<div class="edb">✏️ Modifiée à ${esc(o.edit.at)}</div>` : ''}<div class="t" dir="auto">${esc(o.p)}</div>${o.edit ? `<div class="old" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}<span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
+      <div class="op">${unseen[i] ? '<span class="nb">● Nouveau</span>' : ''}${o.edit ? `<div class="edb">✏️ Modifiée à ${esc(o.edit.at)}</div>` : ''}<div class="t" dir="auto">${esc(o.p)}</div>${o.edit ? `<div class="old" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}<span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
       <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
     </div>`).join('') : '<div class="card empty">Aucune commande confirmée pour le moment.</div>';
   // produits longs : 2 lignes, appui pour tout voir
@@ -277,6 +302,7 @@ function draw(){
     const old = el.querySelector('.old');
     if (el.classList.contains('open') || t.scrollHeight > t.clientHeight + 2 || (old && old.scrollHeight > old.clientHeight + 2)) el.classList.add('long');
   });
+  countUnseen();
   // total par produit
   const g = {}; list.forEach(o => { const k = o.p.replace(/\s+/g, ' ').trim(); g[k] = (g[k] || 0) + 1; });
   const rows = Object.entries(g).sort((a, b) => b[1] - a[1]);
