@@ -243,8 +243,8 @@ window.load = function(manual){
 function key(o){ return o.p + '|' + o.prix + '|' + o.tag + '|' + o.day; }
 function draw(){
   const d = DATA;
-  // ordre : Agadir d'abord, puis Étranger, puis le reste (même ordre qu'avant dans chaque groupe)
-  const rank = t => t === 'Agadir' ? 0 : t === 'Étranger' ? 1 : 2;
+  // ordre : Agadir d'abord, puis Échange, puis Étranger, puis le reste (même ordre qu'avant dans chaque groupe)
+  const rank = t => ({ 'Agadir': 0, 'Échange': 1, 'Étranger': 2 })[t] ?? 3;
   const list = d.orders.map((o, i) => [o, i]).sort((a, b) => rank(a[0].tag) - rank(b[0].tag) || a[1] - b[1]).map(x => x[0]);
   $('sConf').textContent = list.length; $('sCours').textContent = d.enCours; $('sPdr').textContent = d.pasRep;
   $('upd').textContent = 'Mis à jour à ' + d.at;
