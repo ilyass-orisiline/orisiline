@@ -75,6 +75,8 @@
   .tabs button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
   .order { display:flex; gap:12px; align-items:flex-start; background:#fff; border-radius:14px; padding:14px; margin-bottom:8px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
   .order.new { animation:flash 2.5s ease-out; }
+  .order.unseen, .order.seenNow { transition:background .8s, box-shadow .8s; }
+  .nb { transition:opacity .8s; } .nb.go { opacity:0; }
   .order.unseen { box-shadow:inset 4px 0 0 #1E88E5, 0 1px 3px rgba(0,0,0,.06); background:#F3F8FF; }
   .nb { display:inline-block; background:#1E88E5; color:#fff; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; margin:0 4px 5px 0; letter-spacing:.2px; }
   .seenbar { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#E3F0FF; color:#0D47A1; border-radius:12px; padding:9px 12px; margin:0 0 10px; font-size:14px; font-weight:600; }
@@ -189,7 +191,7 @@ window.allSeen = function(){ MINE = (DATA ? DATA.orders : []).map(key); saveMine
 const OPEN = new Set();                                            // commandes dépliées (restent ouvertes après actualisation)
 $('vList').addEventListener('click', e => {
   const card = e.target.closest('.order'); if (!card) return;
-  if (card.classList.contains('unseen')) { markSeen(card.dataset.k); card.classList.remove('unseen'); const b = card.querySelector('.nb'); if (b) b.remove(); countUnseen(); }
+  seeCard(card);
   const el = e.target.closest('.order.long'); if (!el) return;
   const k = el.dataset.k, open = !el.classList.contains('open');
   el.classList.toggle('open', open); open ? OPEN.add(k) : OPEN.delete(k);
@@ -220,6 +222,7 @@ window.doLogout = function(){ api('logout', TOKEN).catch(() => {}); TOKEN = ''; 
 window.tab = function(t){
   $('tList').classList.toggle('on', t === 'list'); $('tSum').classList.toggle('on', t === 'sum');
   $('vList').classList.toggle('hide', t !== 'list'); $('vSum').classList.toggle('hide', t !== 'sum');
+  watchUnseen();
 };
 
 let PHOTO = store.get('pph');
@@ -267,6 +270,27 @@ function special(p){
   if (m) return !!p.slice(m[0].length).trim();
   return !/^باقة[^,+،\d]{0,30}$/.test(p);
 }
+/* Vu automatiquement : la commande est restée 2 s à l'écran, app ouverte */
+const timers = new Map();
+const io = ('IntersectionObserver' in window) ? new IntersectionObserver(ents => ents.forEach(en => {
+  const el = en.target;
+  if (en.isIntersecting && en.intersectionRatio >= .6) {
+    if (!timers.has(el)) timers.set(el, setTimeout(() => { timers.delete(el); if (!document.hidden && el.isConnected) seeCard(el); }, 2000));
+  } else if (timers.has(el)) { clearTimeout(timers.get(el)); timers.delete(el); }
+}), { threshold: [0, .6, 1] }) : null;
+function seeCard(card){
+  if (!card.classList.contains('unseen')) return;
+  markSeen(card.dataset.k); card.classList.remove('unseen');
+  const b = card.querySelector('.nb'); if (b) { b.classList.add('go'); setTimeout(() => b.remove(), 800); }
+  countUnseen();
+}
+function watchUnseen(){
+  timers.forEach(t => clearTimeout(t)); timers.clear();
+  if (!io) return; io.disconnect();
+  if (document.hidden || $('vList').classList.contains('hide')) return;
+  document.querySelectorAll('#vList .order.unseen').forEach(el => io.observe(el));
+}
+document.addEventListener('visibilitychange', watchUnseen);
 function countUnseen(){
   const n = document.querySelectorAll('#vList .order.unseen').length;
   $('seenBar').classList.toggle('hide', !n);
@@ -302,7 +326,7 @@ function draw(){
     const old = el.querySelector('.old');
     if (el.classList.contains('open') || t.scrollHeight > t.clientHeight + 2 || (old && old.scrollHeight > old.clientHeight + 2)) el.classList.add('long');
   });
-  countUnseen();
+  countUnseen(); watchUnseen();
   // total par produit
   const g = {}; list.forEach(o => { const k = o.p.replace(/\s+/g, ' ').trim(); g[k] = (g[k] || 0) + 1; });
   const rows = Object.entries(g).sort((a, b) => b[1] - a[1]);
