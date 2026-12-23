@@ -70,8 +70,18 @@
   .upd { text-align:right; margin:-4px 4px 10px; }
 
   /* liste */
-  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#e7e5e0; padding:4px; border-radius:14px; margin-bottom:12px; }
-  .tabs button { background:transparent; padding:11px; font-size:15px; color:var(--mute); }
+  .tabs { display:grid; grid-template-columns:1.15fr 1fr 1.25fr; gap:6px; background:#e7e5e0; padding:4px; border-radius:14px; margin-bottom:12px; }
+  .tabs button { background:transparent; padding:11px 4px; font-size:14px; color:var(--mute); white-space:nowrap; }
+  .tabs .cnt { display:inline-block; min-width:20px; padding:1px 6px; margin-left:4px; border-radius:999px; background:#1d1d1f; color:#e9c96a; font-size:12px; font-weight:700; }
+  .tabs .cnt:empty { display:none; }
+  .agaban { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:#1d1d1f; color:#fff; border-radius:14px; padding:12px 14px; margin:0 0 10px; font-size:15px; font-weight:600; }
+  .agaban b { color:#e9c96a; font-size:18px; } .agaban span { flex:1; } .agaban i { font-style:normal; color:#e9c96a; font-size:14px; }
+  .cname { font-size:13px; font-weight:700; color:#5f5e5a; margin-bottom:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .order.isCx, .order.isCx.unseen { background:#FDECEA; box-shadow:inset 4px 0 0 #C62828, 0 1px 3px rgba(0,0,0,.06); }
+  .order.isCx .t, .order.isCx .price { text-decoration:line-through; text-decoration-color:rgba(198,40,40,.6); color:#8E2B22; }
+  .order.isRep, .order.isRep.unseen { background:#FFF4E5; box-shadow:inset 4px 0 0 #EF8F00, 0 1px 3px rgba(0,0,0,.06); }
+  .cxb { display:inline-block; font-size:12px; font-weight:700; padding:2px 9px; border-radius:999px; margin:0 4px 5px 0; color:#fff; }
+  .cxb.annule { background:#C62828; } .cxb.reporte { background:#EF8F00; }
   .tabs button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
   .order { display:flex; gap:12px; align-items:flex-start; background:#fff; border-radius:14px; padding:14px; margin-bottom:8px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
   .order.new { animation:flash 2.5s ease-out; }
@@ -148,9 +158,11 @@
     </div>
     <p class="muted upd" id="upd"></p>
 
-    <div class="tabs"><button id="tList" class="on" onclick="tab('list')">📦 Commandes</button><button id="tSum" onclick="tab('sum')">🧮 Total par produit</button></div>
+    <div class="tabs"><button id="tList" class="on" onclick="tab('list')">📦 Commandes</button><button id="tAga" onclick="tab('aga')">📍 Agadir<span class="cnt" id="agaCnt"></span></button><button id="tSum" onclick="tab('sum')">🧮 Total produits</button></div>
 
+    <button class="agaban hide" id="agaBan" onclick="tab('aga')">📍<span><b id="agaN"></b> <em id="agaT" style="font-style:normal"></em></span><i>Voir →</i></button>
     <div id="vList"></div>
+    <div id="vAga" class="hide"></div>
     <div id="vSum" class="card sum hide"><ul id="sumList"></ul></div>
   </section>
 </div>
@@ -185,14 +197,15 @@ function loadMine(){ try { MINE = JSON.parse(store.get(seenKey()) || 'null'); } 
 function saveMine(){ store.set(seenKey(), JSON.stringify((MINE || []).slice(-800))); }
 function markSeen(k){ (MINE = MINE || []).push(k); saveMine(); }
 const OPEN = new Set();                                            // commandes dépliées (restent ouvertes après actualisation)
-$('vList').addEventListener('click', e => {
+const onCard = e => {
   const card = e.target.closest('.order'); if (!card) return;
   seeCard(card);
   const el = e.target.closest('.order.long'); if (!el) return;
   const k = el.dataset.k, open = !el.classList.contains('open');
   el.classList.toggle('open', open); open ? OPEN.add(k) : OPEN.delete(k);
   el.querySelector('.more').textContent = open ? '▴ Réduire' : '▾ Appuyer pour voir tout';
-});
+};
+$('vList').addEventListener('click', onCard); $('vAga').addEventListener('click', onCard);
 
 function api(fn, ...args){
   return fetch(SERVER, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}) })
@@ -215,9 +228,13 @@ window.doLogin = function(){
 $('pwd').addEventListener('keydown', e => { if (e.key === 'Enter') window.doLogin(); });
 window.doLogout = function(){ api('logout', TOKEN).catch(() => {}); TOKEN = ''; MINE = null; store.del('pt'); store.del('pph'); PHOTO = ''; show('login'); };
 
+let TAB = 'list', AGA_TODO = 0;
 window.tab = function(t){
-  $('tList').classList.toggle('on', t === 'list'); $('tSum').classList.toggle('on', t === 'sum');
-  $('vList').classList.toggle('hide', t !== 'list'); $('vSum').classList.toggle('hide', t !== 'sum');
+  TAB = t;
+  $('tList').classList.toggle('on', t === 'list'); $('tAga').classList.toggle('on', t === 'aga'); $('tSum').classList.toggle('on', t === 'sum');
+  $('vList').classList.toggle('hide', t !== 'list'); $('vAga').classList.toggle('hide', t !== 'aga'); $('vSum').classList.toggle('hide', t !== 'sum');
+  $('agaBan').classList.toggle('hide', t !== 'list' || !AGA_TODO);
+  window.scrollTo(0, 0);
   watchUnseen();
 };
 
@@ -283,44 +300,53 @@ function seeCard(card){
 function watchUnseen(){
   timers.forEach(t => clearTimeout(t)); timers.clear();
   if (!io) return; io.disconnect();
-  if (document.hidden || $('vList').classList.contains('hide')) return;
-  document.querySelectorAll('#vList .order.unseen').forEach(el => io.observe(el));
+  if (document.hidden || TAB === 'sum') return;
+  document.querySelectorAll('#' + (TAB === 'aga' ? 'vAga' : 'vList') + ' .order.unseen').forEach(el => io.observe(el));
 }
 document.addEventListener('visibilitychange', watchUnseen);
 function countUnseen(){}
-function key(o){ return o.p + '|' + o.prix + '|' + o.tag + '|' + o.day; }
+function key(o){ return o.p + '|' + o.prix + '|' + o.tag + '|' + o.day + (o.cx ? '|' + o.cx : ''); }
 function draw(){
   const d = DATA;
   // ordre : Agadir, puis Étranger, puis le reste — dans le reste : commandes changées d'abord, puis les packs standard
-  const rank = o => o.tag === 'Agadir' ? 0 : o.tag === 'Étranger' ? 1 : special(o.p) ? 2 : 3;
+  const rank = o => o.cx ? 9 : o.tag === 'Agadir' ? 0 : o.tag === 'Étranger' ? 1 : special(o.p) ? 2 : 3;
   const list = d.orders.map((o, i) => [o, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
-  $('sConf').textContent = list.length; $('sCours').textContent = d.enCours; $('sPdr').textContent = d.pasRep;
+  const live = list.filter(o => !o.cx);                                    // annulées / reportées : ne comptent pas
+  $('sConf').textContent = live.length; $('sCours').textContent = d.enCours; $('sPdr').textContent = d.pasRep;
   $('upd').textContent = 'Mis à jour à ' + d.at;
   // nouvelles commandes depuis le dernier affichage → surlignées
   const counts = {}; (SEEN || []).forEach(k => counts[k] = (counts[k] || 0) + 1);
-  const isNew = list.map(o => { const k = key(o); if (SEEN && !(counts[k] > 0)) return true; counts[k] = (counts[k] || 0) - 1; return false; });
+  list.forEach(o => { const k = key(o); o._new = !!(SEEN && !(counts[k] > 0)); counts[k] = (counts[k] || 0) - 1; });
   SEEN = list.map(key);
   if (MINE === null) loadMine();
   if (MINE === null) { MINE = list.map(key); saveMine(); }            // première ouverture : tout compte comme vu
   const mc = {}; MINE.forEach(k => mc[k] = (mc[k] || 0) + 1);
-  const unseen = list.map(o => { const k = key(o); if (mc[k] > 0) { mc[k]--; return false; } return true; });
-  const kept = {}; list.forEach((o, i) => { if (!unseen[i]) { const k = key(o); kept[k] = (kept[k] || 0) + 1; } });   // on oublie les commandes parties
+  list.forEach(o => { const k = key(o); if (mc[k] > 0) { mc[k]--; o._un = false; } else o._un = true; });
+  const kept = {}; list.forEach(o => { if (!o._un) { const k = key(o); kept[k] = (kept[k] || 0) + 1; } });   // on oublie les commandes parties
   MINE = Object.keys(kept).reduce((a, k) => a.concat(Array(kept[k]).fill(k)), []); saveMine();
-  $('vList').innerHTML = list.length ? list.map((o, i) => `
-    <div class="order${isNew[i] ? ' new' : ''}${unseen[i] ? ' unseen' : ''}${o.edit ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
+  const card = (o, i) => `
+    <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
       <span class="num">${i + 1}</span>
-      <div class="op">${unseen[i] ? '<span class="nb">● Nouveau</span>' : ''}${o.edit ? `<div class="edb">✏️ Modifiée à ${esc(o.edit.at)}</div>` : ''}<div class="t" dir="auto">${esc(o.p)}</div>${o.edit ? `<div class="old" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}<span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
-      <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
-    </div>`).join('') : '<div class="card empty">Aucune commande confirmée pour le moment.</div>';
+      <div class="op">${o._un ? '<span class="nb">● Nouveau</span>' : ''}${o.cx ? `<span class="cxb ${o.cx}">${o.cx === 'annule' ? '✖ Annulée' : '🕒 Reportée'} à ${esc(o.at)}</span>` : ''}${o.edit && !o.cx ? `<div class="edb">✏️ Modifiée à ${esc(o.edit.at)}</div>` : ''}${o.n ? `<div class="cname" dir="auto">👤 ${esc(o.n)}</div>` : ''}<div class="t" dir="auto">${esc(o.p)}</div>${o.edit && !o.cx ? `<div class="old" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}<span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
+      <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag && o.tag !== 'Agadir' ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
+    </div>`;
+  const main = list.filter(o => o.tag !== 'Agadir'), aga = list.filter(o => o.tag === 'Agadir');
+  $('vList').innerHTML = main.length ? main.map(card).join('') : '<div class="card empty">Aucune commande confirmée pour le moment.</div>';
+  $('vAga').innerHTML = aga.length ? aga.map(card).join('') : '<div class="card empty">Aucune commande Agadir pour le moment.</div>';
+  // Agadir : nombre à préparer (pas envoyées, pas annulées) → onglet + bandeau
+  AGA_TODO = aga.filter(o => !o.cx && !o.sent).length;
+  $('agaCnt').textContent = AGA_TODO || '';
+  $('agaN').textContent = AGA_TODO; $('agaT').textContent = AGA_TODO === 1 ? 'commande Agadir à préparer' : 'commandes Agadir à préparer';
+  $('agaBan').classList.toggle('hide', TAB !== 'list' || !AGA_TODO);
   // produits longs : 2 lignes, appui pour tout voir
-  document.querySelectorAll('#vList .order').forEach(el => {
+  document.querySelectorAll('#vList .order, #vAga .order').forEach(el => {
     const t = el.querySelector('.t');
     const old = el.querySelector('.old');
     if (el.classList.contains('open') || t.scrollHeight > t.clientHeight + 2 || (old && old.scrollHeight > old.clientHeight + 2)) el.classList.add('long');
   });
   countUnseen(); watchUnseen();
   // total par produit
-  const g = {}; list.forEach(o => { const k = o.p.replace(/\s+/g, ' ').trim(); g[k] = (g[k] || 0) + 1; });
+  const g = {}; live.forEach(o => { const k = o.p.replace(/\s+/g, ' ').trim(); g[k] = (g[k] || 0) + 1; });
   const rows = Object.entries(g).sort((a, b) => b[1] - a[1]);
   $('sumList').innerHTML = rows.length ? rows.map(([p, n]) => `<li><span dir="auto">${esc(p)}</span><b>× ${n}</b></li>`).join('') : '<li class="muted">—</li>';
 }
