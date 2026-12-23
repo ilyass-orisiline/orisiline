@@ -161,7 +161,6 @@
 
     <div class="tabs"><button id="tList" class="on" onclick="tab('list')">📦 Commandes</button><button id="tAga" onclick="tab('aga')">📍 Agadir<span class="cnt" id="agaCnt"></span></button><button id="tSum" onclick="tab('sum')">🧮 Total confirmé</button></div>
 
-    <button class="agaban hide" id="agaBan" onclick="tab('aga')">📍<span><b id="agaN"></b> <em id="agaT" style="font-style:normal"></em></span><i>Voir →</i></button>
     <div id="vList"></div>
     <div id="vAga" class="hide"></div>
     <div id="vSum" class="card sum hide"><ul id="sumList"></ul></div>
@@ -234,7 +233,6 @@ window.tab = function(t){
   TAB = t;
   $('tList').classList.toggle('on', t === 'list'); $('tAga').classList.toggle('on', t === 'aga'); $('tSum').classList.toggle('on', t === 'sum');
   $('vList').classList.toggle('hide', t !== 'list'); $('vAga').classList.toggle('hide', t !== 'aga'); $('vSum').classList.toggle('hide', t !== 'sum');
-  $('agaBan').classList.toggle('hide', t !== 'list' || !AGA_TODO);
   window.scrollTo(0, 0);
   watchUnseen();
 };
@@ -337,8 +335,6 @@ function draw(){
   // Agadir : nombre à préparer (pas envoyées, pas annulées) → onglet + bandeau
   AGA_TODO = aga.filter(o => !o.cx && !o.sent).length;
   $('agaCnt').textContent = AGA_TODO || '';
-  $('agaN').textContent = AGA_TODO; $('agaT').textContent = AGA_TODO === 1 ? 'commande Agadir à préparer' : 'commandes Agadir à préparer';
-  $('agaBan').classList.toggle('hide', TAB !== 'list' || !AGA_TODO);
   // produits longs : 2 lignes, appui pour tout voir
   document.querySelectorAll('#vList .order, #vAga .order').forEach(el => {
     const t = el.querySelector('.t');
