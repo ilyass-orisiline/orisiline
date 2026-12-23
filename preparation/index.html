@@ -149,6 +149,10 @@
   .order.isCx .t, .order.isCx .price { text-decoration:line-through; text-decoration-color:rgba(198,40,40,.6); color:#8E2B22; }
   .order.isRep, .order.isRep.unseen { background:#FFF4E5; box-shadow:inset 3px 0 0 #EF8F00; }
   @keyframes flash { 0% { background:#fff3c4; } 100% { background:transparent; } }
+  .arr { display:none; flex:none; width:18px; height:18px; margin-left:-4px; color:#8a8984; transition:transform .2s; }
+  .arr svg { width:18px; height:18px; display:block; }
+  .order.long .arr { display:block; } .order.open .arr { transform:rotate(180deg); }
+  .order:not(.long) { cursor:default; }
 </style>
 </head>
 <body>
@@ -228,7 +232,7 @@ const OPEN = new Set();                                            // commandes 
 const onCard = e => {
   const card = e.target.closest('.order'); if (!card) return;
   seeCard(card);
-  const el = card;
+  const el = card; if (!el.classList.contains('long')) return;
   const k = el.dataset.k, open = !el.classList.contains('open');
   el.classList.toggle('open', open); open ? OPEN.add(k) : OPEN.delete(k);
 };
@@ -363,7 +367,7 @@ function draw(){
       <div class="op"><div class="t" dir="auto">${esc(o.p)}</div>
         <div class="cl"><span class="nm">👤 <bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}</div>
         ${o.edit && !o.cx ? `<div class="old old2" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}</div>
-      <span class="price">${esc(o.prix)}<small> DH</small></span>
+      <span class="price">${esc(o.prix)}<small> DH</small></span><span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </div>`;
   const sections = (arr, emptyTxt) => {
     if (!arr.length) return `<div class="card empty">${emptyTxt}</div>`;
@@ -384,6 +388,11 @@ function draw(){
   // Agadir : nombre à préparer (pas envoyées, pas annulées) → onglet + bandeau
   AGA_TODO = aga.filter(o => !o.cx && !o.sent).length;
   $('agaCnt').textContent = AGA_TODO || '';
+  // flèche seulement si le produit est coupé (ou s'il y a l'ancienne version à voir)
+  document.querySelectorAll('#vList .order, #vAga .order').forEach(el => {
+    const t = el.querySelector('.t');
+    if (el.classList.contains('open') || t.scrollWidth > t.clientWidth + 1 || el.querySelector('.old')) el.classList.add('long');
+  });
   countUnseen(); watchUnseen();
   // total par produit
   const g = {}; live.forEach(o => { const k = o.p.replace(/\s+/g, ' ').trim(); g[k] = (g[k] || 0) + 1; });
