@@ -80,6 +80,7 @@
   .order.isCx, .order.isCx.unseen { background:#FDECEA; box-shadow:inset 4px 0 0 #C62828, 0 1px 3px rgba(0,0,0,.06); }
   .order.isCx .t, .order.isCx .price { text-decoration:line-through; text-decoration-color:rgba(198,40,40,.6); color:#8E2B22; }
   .order.isRep, .order.isRep.unseen { background:#FFF4E5; box-shadow:inset 4px 0 0 #EF8F00, 0 1px 3px rgba(0,0,0,.06); }
+  .wtb { display:inline-block; font-size:12px; font-weight:700; padding:2px 9px; border-radius:999px; margin:0 4px 5px 0; background:#ECEFF1; color:#455A64; }
   .cxb { display:inline-block; font-size:12px; font-weight:700; padding:2px 9px; border-radius:999px; margin:0 4px 5px 0; color:#fff; }
   .cxb.annule { background:#C62828; } .cxb.reporte { background:#EF8F00; }
   .tabs button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.08); }
@@ -327,7 +328,7 @@ function draw(){
   const card = (o, i) => `
     <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
       <span class="num">${i + 1}</span>
-      <div class="op">${o._un ? '<span class="nb">● Nouveau</span>' : ''}${o.cx ? `<span class="cxb ${o.cx}">${o.cx === 'annule' ? '✖ Annulée' : '🕒 Reportée'} à ${esc(o.at)}</span>` : ''}${o.edit && !o.cx ? `<div class="edb">✏️ Modifiée à ${esc(o.edit.at)}</div>` : ''}${o.n ? `<div class="cname" dir="auto">👤 ${esc(o.n)}</div>` : ''}<div class="t" dir="auto">${esc(o.p)}</div>${o.edit && !o.cx ? `<div class="old" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}<span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
+      <div class="op">${o._un ? '<span class="nb">● Nouveau</span>' : ''}${o.cx ? `<span class="cxb ${o.cx}">${o.cx === 'annule' ? '✖ Annulée' : '🕒 Reportée'} à ${esc(o.at)}</span>` : ''}${o.wait ? `<span class="wtb">📦 Pas encore ${o.tag === 'Agadir' || o.tag === 'Ma7al' || o.tag === 'Étranger' ? 'livrée' : 'ramassée'} · du ${esc(o.wait)}</span>` : ''}${o.edit && !o.cx ? `<div class="edb">✏️ Modifiée à ${esc(o.edit.at)}</div>` : ''}${o.n ? `<div class="cname" dir="auto">👤 ${esc(o.n)}</div>` : ''}<div class="t" dir="auto">${esc(o.p)}</div>${o.edit && !o.cx ? `<div class="old" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}<span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
       <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag && o.tag !== 'Agadir' ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
     </div>`;
   const main = list.filter(o => o.tag !== 'Agadir'), aga = list.filter(o => o.tag === 'Agadir');
