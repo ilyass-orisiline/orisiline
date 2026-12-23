@@ -121,6 +121,34 @@
   .sheet .box { background:#fff; width:100%; max-width:560px; border-radius:20px 20px 0 0; padding:20px 16px 28px; }
   .sheet h3 { margin:0 0 4px; } .sheet p { margin:0 0 16px; color:var(--mute); }
   .danger { background:#C62828; color:#fff; }
+  /* ===== liste compacte (une ligne par commande) ===== */
+  .sec { font-size:12px; font-weight:700; color:var(--mute); letter-spacing:.4px; text-transform:uppercase; margin:14px 4px 6px; }
+  .sec:first-child { margin-top:2px; }
+  .grp { background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06); margin-bottom:4px; }
+  .order { display:flex; gap:10px; align-items:center; background:#fff; border-radius:0; padding:9px 12px; margin:0; box-shadow:none; border-bottom:1px solid #eeede9; cursor:pointer; }
+  .order:last-child { border-bottom:0; }
+  .num { width:22px; height:auto; background:none; font-size:12px; font-weight:600; color:#8a8984; border-radius:0; }
+  .op { flex:1; min-width:0; font-size:15px; font-weight:600; line-height:1.3; }
+  .op .t { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-line-clamp:unset; }
+  .order.open .op .t { white-space:normal; overflow:visible; }
+  .cl { display:flex; align-items:center; gap:4px; font-size:12px; font-weight:500; color:#7a7974; white-space:nowrap; min-width:0; margin-top:1px; }
+  .cl .nm { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .b { flex:none; display:inline-block; font-size:11px; font-weight:700; border-radius:999px; padding:1px 7px; margin-left:2px; line-height:1.5; }
+  .b.nb { background:#1E88E5; color:#fff; margin:0 0 0 2px; letter-spacing:0; }
+  .b.ed2 { background:#FEF3C7; color:#92400E; } .b.se2 { background:var(--green); color:#fff; } .b.wt { background:#ECEFF1; color:#455A64; }
+  .b.Étranger { background:#1565c0; color:#fff; } .b.Ma7al { background:#2E7D32; color:#fff; } .b.Échange { background:#6A4FB3; color:#fff; }
+  .b.cx2 { background:#C62828; color:#fff; } .b.rp2 { background:#EF8F00; color:#fff; }
+  .op .old { display:none; margin-top:4px; font-size:12px; font-weight:500; white-space:normal; }
+  .order.open .op .old { display:block; }
+  .price { flex:none; font-size:15px; font-weight:800; }
+  .price small { font-size:10px; }
+  .order.unseen { background:#F3F8FF; box-shadow:inset 3px 0 0 #1E88E5; }
+  .order.isEdit { box-shadow:inset 3px 0 0 #D97706; }
+  .order.isSent { border-left:0; box-shadow:inset 3px 0 0 var(--green); }
+  .order.isCx, .order.isCx.unseen { background:#FDECEA; box-shadow:inset 3px 0 0 #C62828; }
+  .order.isCx .t, .order.isCx .price { text-decoration:line-through; text-decoration-color:rgba(198,40,40,.6); color:#8E2B22; }
+  .order.isRep, .order.isRep.unseen { background:#FFF4E5; box-shadow:inset 3px 0 0 #EF8F00; }
+  @keyframes flash { 0% { background:#fff3c4; } 100% { background:transparent; } }
 </style>
 </head>
 <body>
@@ -200,10 +228,9 @@ const OPEN = new Set();                                            // commandes 
 const onCard = e => {
   const card = e.target.closest('.order'); if (!card) return;
   seeCard(card);
-  const el = e.target.closest('.order.long'); if (!el) return;
+  const el = card;
   const k = el.dataset.k, open = !el.classList.contains('open');
   el.classList.toggle('open', open); open ? OPEN.add(k) : OPEN.delete(k);
-  el.querySelector('.more').textContent = open ? '▴ Réduire' : '▾ Appuyer pour voir tout';
 };
 $('vList').addEventListener('click', onCard); $('vAga').addEventListener('click', onCard);
 
@@ -321,26 +348,42 @@ function draw(){
   if (MINE === null) { MINE = list.map(key); saveMine(); }            // première ouverture : tout compte comme vu
   const mc = {}; MINE.forEach(k => mc[k] = (mc[k] || 0) + 1);
   list.forEach(o => { const k = key(o); if (mc[k] > 0) { mc[k]--; o._un = false; } else o._un = true; });
+  list.forEach(o => { if (o.cx) o._un = false; });                  // annulées / reportées : pas de « Nouveau »
   const kept = {}; list.forEach(o => { if (!o._un) { const k = key(o); kept[k] = (kept[k] || 0) + 1; } });   // on oublie les commandes parties
   MINE = Object.keys(kept).reduce((a, k) => a.concat(Array(kept[k]).fill(k)), []); saveMine();
-  const card = (o, i) => `
-    <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open long' : ''}" data-k="${esc(key(o))}">
-      <span class="num">${i + 1}</span>
-      <div class="op">${o._un ? '<span class="nb">● Nouveau</span>' : ''}${o.cx ? `<span class="cxb ${o.cx}">${o.cx === 'annule' ? '✖ Annulée' : '🕒 Reportée'} à ${esc(o.at)}</span>` : ''}${o.wait ? `<span class="wtb">📦 Pas encore ${o.tag === 'Agadir' || o.tag === 'Ma7al' || o.tag === 'Étranger' ? 'livrée' : 'ramassée'} · du ${esc(o.wait)}</span>` : ''}${o.edit && !o.cx ? `<div class="edb">✏️ Modifiée à ${esc(o.edit.at)}</div>` : ''}${o.n ? `<div class="cname" dir="auto">👤 ${esc(o.n)}</div>` : ''}<div class="t" dir="auto">${esc(o.p)}</div>${o.edit && !o.cx ? `<div class="old" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}<span class="more">${OPEN.has(key(o)) ? '▴ Réduire' : '▾ Appuyer pour voir tout'}</span></div>
-      <div class="oside"><span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag && o.tag !== 'Agadir' ? `<span class="tag ${esc(o.tag)}">${esc(o.tag)}</span>` : ''}${o.sent ? '<span class="sent"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Envoyée</span>' : ''}</div>
+  const badges = o => (o._un ? '<span class="b nb">● Nouveau</span>' : '')
+    + (o.cx === 'annule' ? `<span class="b cx2">✖ Annulée ${esc(o.at)}</span>` : o.cx === 'reporte' ? `<span class="b rp2">🕒 Reportée ${esc(o.at)}</span>` : '')
+    + (o.edit && !o.cx ? `<span class="b ed2">✏️ Modifiée ${esc(o.edit.at)}</span>` : '')
+    + (o.sent ? '<span class="b se2">✓ Envoyée</span>' : '')
+    + (o.wait ? `<span class="b wt">📦 Attente · ${esc(o.wait)}</span>` : '')
+    + (o.tag && o.tag !== 'Agadir' ? `<span class="b ${esc(o.tag)}">${esc(o.tag)}</span>` : '');
+  const card = (o, num) => `
+    <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
+      <span class="num">${num}</span>
+      <div class="op"><div class="t" dir="auto">${esc(o.p)}</div>
+        <div class="cl"><span class="nm">👤 <bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}</div>
+        ${o.edit && !o.cx ? `<div class="old old2" dir="auto">Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}</div>
+      <span class="price">${esc(o.prix)}<small> DH</small></span>
     </div>`;
+  const sections = (arr, emptyTxt) => {
+    if (!arr.length) return `<div class="card empty">${emptyTxt}</div>`;
+    const groups = [
+      ['Étranger', arr.filter(o => !o.cx && o.tag === 'Étranger')],
+      ['Commandes changées', arr.filter(o => !o.cx && o.tag !== 'Étranger' && special(o.p))],
+      ['Packs', arr.filter(o => !o.cx && o.tag !== 'Étranger' && !special(o.p))],
+    ];
+    let n = 0, h = '';
+    groups.forEach(([t, g]) => { if (g.length) h += `<div class="sec">${t}</div><div class="grp">${g.map(o => card(o, ++n)).join('')}</div>`; });
+    const cx = arr.filter(o => o.cx);
+    if (cx.length) h += `<div class="sec">Annulées / reportées aujourd'hui</div><div class="grp">${cx.map(o => card(o, o.cx === 'annule' ? '✖' : '🕒')).join('')}</div>`;
+    return h;
+  };
   const main = list.filter(o => o.tag !== 'Agadir'), aga = list.filter(o => o.tag === 'Agadir');
-  $('vList').innerHTML = main.length ? main.map(card).join('') : '<div class="card empty">Aucune commande confirmée pour le moment.</div>';
-  $('vAga').innerHTML = aga.length ? aga.map(card).join('') : '<div class="card empty">Aucune commande Agadir pour le moment.</div>';
+  $('vList').innerHTML = sections(main, 'Aucune commande confirmée pour le moment.');
+  $('vAga').innerHTML = sections(aga, 'Aucune commande Agadir pour le moment.');
   // Agadir : nombre à préparer (pas envoyées, pas annulées) → onglet + bandeau
   AGA_TODO = aga.filter(o => !o.cx && !o.sent).length;
   $('agaCnt').textContent = AGA_TODO || '';
-  // produits longs : 2 lignes, appui pour tout voir
-  document.querySelectorAll('#vList .order, #vAga .order').forEach(el => {
-    const t = el.querySelector('.t');
-    const old = el.querySelector('.old');
-    if (el.classList.contains('open') || t.scrollHeight > t.clientHeight + 2 || (old && old.scrollHeight > old.clientHeight + 2)) el.classList.add('long');
-  });
   countUnseen(); watchUnseen();
   // total par produit
   const g = {}; live.forEach(o => { const k = o.p.replace(/\s+/g, ' ').trim(); g[k] = (g[k] || 0) + 1; });
