@@ -10,12 +10,20 @@ firebase.initializeApp({
   appId: '1:592138174236:web:ea4df25aaadb2114a104d9'
 });
 const messaging = firebase.messaging();
-// une seule notification à la fois : la nouvelle remplace la précédente (même « tag »)
-messaging.onBackgroundMessage(p => {
+// Style « conversation » : une seule notification qui se complète (la plus récente en haut, avec l'heure).
+// Elle repart à zéro quand l'app est ouverte (l'app ferme la notification).
+messaging.onBackgroundMessage(async p => {
   const d = (p && p.data) || {};
-  return self.registration.showNotification(d.title || 'Orisiline Préparation', {
-    body: d.body || '', tag: 'prepa', renotify: true,
-    icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './' }
+  let items = [];
+  try { const old = await self.registration.getNotifications({ tag: 'prepa' }); if (old.length && old[0].data && old[0].data.items) items = old[0].data.items; } catch (e) {}
+  items.unshift({ t: d.time || '', p: d.p || 'Nouvelle commande' });
+  items = items.slice(0, 8);
+  const n = items.length;
+  const title = '📦 ' + (d.total || '') + ' confirmées · ' + n + (n > 1 ? ' nouvelles' : ' nouvelle');
+  const body = items.map(x => (x.t ? x.t + '  ' : '') + x.p).join('\n');
+  return self.registration.showNotification(title, {
+    body, tag: 'prepa', renotify: true,
+    icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './', items }
   });
 });
 self.addEventListener('notificationclick', e => {

@@ -470,8 +470,14 @@ function refreshPushToken(){                                              // le 
     .then(reg => navigator.serviceWorker.ready.then(() => loadFb().then(m => m.getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg }))))
     .then(tok => tok && api('saveToken', TOKEN, tok)).catch(() => {});
 }
+function clearPushNotifs(){                                               // app ouverte → la conversation repart à zéro
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.getRegistration('./').then(r => r && r.getNotifications && r.getNotifications({ tag: 'prepa' }))
+    .then(list => (list || []).forEach(n => n.close())).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) clearPushNotifs(); });
 function start(){
-  show('app'); setName(store.get('pn')); drawBell(); refreshPushToken();
+  show('app'); setName(store.get('pn')); drawBell(); refreshPushToken(); clearPushNotifs();
   api('whoami', TOKEN).then(r => { PHOTO = r.photo || ''; store.set('pph', PHOTO); setName(r.name); store.set('pn', r.name); }).catch(onErr);
   window.load(true);
 }
