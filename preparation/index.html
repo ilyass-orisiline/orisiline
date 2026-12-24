@@ -133,7 +133,8 @@
   .op .t { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-line-clamp:unset; }
   .order.open .op .t { white-space:normal; overflow:visible; }
   .cl { display:flex; align-items:center; gap:4px; font-size:12px; font-weight:500; color:#7a7974; white-space:nowrap; min-width:0; margin-top:1px; overflow:hidden; }
-  .cl .nm { overflow:hidden; text-overflow:ellipsis; min-width:58px; }
+  .cl .nm { flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; min-width:44px; }
+  .cl > .b, .cl > span:not(.nm) { flex:none; }
   .b { flex:none; display:inline-block; font-size:11px; font-weight:700; border-radius:999px; padding:1px 7px; margin-left:2px; line-height:1.5; }
   .b.nb { background:#1E88E5; color:#fff; margin:0 0 0 2px; letter-spacing:0; }
   .b.ed2 { background:#FEF3C7; color:#92400E; } .b.se2 { background:var(--green); color:#fff; } .b.wt { background:#ECEFF1; color:#455A64; }
