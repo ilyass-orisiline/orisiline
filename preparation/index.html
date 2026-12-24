@@ -384,7 +384,7 @@ function draw(){
     <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.sent ? ' isSent' : o.label ? ' isLabel' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
       ${o.ct ? `<span class="tl${o.ct.length > 5 ? ' two' : ''}">${o.ct.length > 5 ? esc(o.ct).replace(' ', '<br>') : esc(o.ct)}</span>` : `<span class="num">${num}</span>`}
       <div class="op"><div class="t" dir="auto">${esc(o.p)}</div>
-        <div class="cl"><span class="nm">👤 <bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}</div>
+        <div class="cl"><span class="nm"><bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}</div>
         ${o.edit && !o.cx ? `<div class="old old2" dir="auto">✏️ ${esc(o.edit.at)} · Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}</div>
       <span class="price">${esc(o.prix)}<small> DH</small></span><span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </div>`;
