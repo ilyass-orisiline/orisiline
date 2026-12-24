@@ -361,8 +361,7 @@ function draw(){
   const badges = o => (o._un ? '<span class="b nb">● Nouveau</span>' : '')
     + (o.cx === 'annule' ? `<span class="b cx2">✖ Annulée ${esc(o.at)}</span>` : o.cx === 'reporte' ? `<span class="b rp2">🕒 Reportée ${esc(o.at)}</span>` : '')
     + (o.edit && !o.cx ? `<span class="b ed2" title="Modifiée à ${esc(o.edit.at)}">✏️</span>` : '')
-    + (o.sent ? '<span class="b se2">✓ Envoyée</span>' : '')
-    + (o.wait ? `<span class="b wt">📦 Attente · ${esc(o.wait)}</span>` : '')
+    + (o.sent ? `<span class="b se2">✓ Envoyée${o.sentDay ? ' · ' + esc(o.sentDay) : ''}</span>` : '')
     + (o.tag && o.tag !== 'Agadir' ? `<span class="b ${esc(o.tag)}">${esc(o.tag)}</span>` : '');
   const card = (o, num) => `
     <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
