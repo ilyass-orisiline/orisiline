@@ -164,6 +164,7 @@
   .tl { flex:none; width:40px; font-size:12.5px; font-weight:700; color:var(--ink); text-align:left; line-height:1.15; }
   .tl.two { font-size:11px; color:#5f5e5a; }
   .b.lb2 { background:#E3F0FF; color:#0D47A1; }
+  .b.se2 { background:#E7F4E8; color:#1B5E20; }
   .order.isLabel { box-shadow:inset 3px 0 0 #1E88E5; }
 </style>
 </head>
@@ -376,8 +377,8 @@ function draw(){
   const badges = o => (o._un ? '<span class="b nb">● Nouveau</span>' : '')
     + (o.cx === 'annule' ? `<span class="b cx2">✖ Annulée ${esc(o.at)}</span>` : o.cx === 'reporte' ? `<span class="b rp2">🕒 Reportée ${esc(o.at)}</span>` : '')
     + (o.edit && !o.cx ? `<span class="b ed2" title="Modifiée à ${esc(o.edit.at)}">✏️</span>` : '')
-    + (o.label ? `<span class="b lb2">🏷️ Étiquette · ${esc(o.label)}</span>` : '')
-    + (o.sent ? `<span class="b se2">✓ Envoyée${o.sentAt ? ' · ' + esc(o.sentAt) : o.sentDay ? ' · ' + esc(o.sentDay) : ''}</span>` : '')
+    + (o.label ? `<span class="b lb2" title="Étiquette prête, en attente de ramassage">⏳ ${esc(o.label)}</span>` : '')
+    + (o.sent ? `<span class="b se2" title="Envoyée">🚚${o.sentAt ? ' ' + esc(o.sentAt) : o.sentDay ? ' ' + esc(o.sentDay) : ''}</span>` : '')
     + (o.tag && o.tag !== 'Agadir' ? `<span class="b ${esc(o.tag)}">${esc(o.tag)}</span>` : '');
   const card = (o, num) => `
     <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.sent ? ' isSent' : o.label ? ' isLabel' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
