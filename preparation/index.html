@@ -370,7 +370,7 @@ function draw(){
   if (MINE === null) { MINE = list.map(key); saveMine(); }            // première ouverture : tout compte comme vu
   const mc = {}; MINE.forEach(k => mc[k] = (mc[k] || 0) + 1);
   list.forEach(o => { const k = key(o); if (mc[k] > 0) { mc[k]--; o._un = false; } else o._un = true; });
-  list.forEach(o => { if (o.cx) o._un = false; });                  // annulées / reportées : pas de « Nouveau »
+  list.forEach(o => { o._un = false; });                            // plus de badge « Nouveau » : l'heure à gauche suffit
   const kept = {}; list.forEach(o => { if (!o._un) { const k = key(o); kept[k] = (kept[k] || 0) + 1; } });   // on oublie les commandes parties
   MINE = Object.keys(kept).reduce((a, k) => a.concat(Array(kept[k]).fill(k)), []); saveMine();
   const badges = o => (o._un ? '<span class="b nb">● Nouveau</span>' : '')
