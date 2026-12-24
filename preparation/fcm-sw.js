@@ -20,7 +20,8 @@ messaging.onBackgroundMessage(async p => {
   items = items.slice(0, 8);
   const n = items.length;
   const title = '📦 ' + (d.total || '') + ' confirmées · ' + n + (n > 1 ? ' nouvelles' : ' nouvelle');
-  const body = items.map(x => (x.t ? x.t + '  ' : '') + x.p).join('\n');
+  // \u200E : la ligne reste de gauche à droite (l'heure toujours à gauche) ; \u2068…\u2069 : le produit arabe s'affiche correctement
+  const body = items.map(x => '\u200E' + (x.t ? x.t + '  ' : '') + '\u2068' + x.p + '\u2069').join('\n');
   return self.registration.showNotification(title, {
     body, tag: 'prepa', renotify: true,
     icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './', items }
