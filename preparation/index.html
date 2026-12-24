@@ -161,6 +161,8 @@
   .bell.on { background:#1d1d1f; }
   .bell.hide { display:none; }
   .nsheet p { color:var(--mute); font-size:14px; line-height:1.45; }
+  .tl { flex:none; width:40px; font-size:12.5px; font-weight:700; color:var(--ink); text-align:left; line-height:1.15; }
+  .tl.two { font-size:11px; color:#5f5e5a; }
 </style>
 </head>
 <body>
@@ -376,7 +378,7 @@ function draw(){
     + (o.tag && o.tag !== 'Agadir' ? `<span class="b ${esc(o.tag)}">${esc(o.tag)}</span>` : '');
   const card = (o, num) => `
     <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.sent ? ' isSent' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
-      <span class="num">${num}</span>
+      ${o.ct ? `<span class="tl${o.ct.length > 5 ? ' two' : ''}">${o.ct.length > 5 ? esc(o.ct).replace(' ', '<br>') : esc(o.ct)}</span>` : `<span class="num">${num}</span>`}
       <div class="op"><div class="t" dir="auto">${esc(o.p)}</div>
         <div class="cl"><span class="nm">👤 <bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}</div>
         ${o.edit && !o.cx ? `<div class="old old2" dir="auto">✏️ ${esc(o.edit.at)} · Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}</div>
