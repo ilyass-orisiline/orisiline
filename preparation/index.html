@@ -389,7 +389,8 @@ function draw(){
     if (o.cx) return '';
     const e = o.sent ? '🚚' : o.label ? '⏳' : ''; if (!e) return '';
     const d = o.sent ? (o.sentAt ? '' : o.sentDay) : o.label;
-    return `<span class="sm" title="${o.sent ? 'Envoyée' : 'Étiquette prête, en attente de ramassage'}">${e}${d && d !== TODAY ? `<i>${esc(d)}</i>` : ''}</span>`;
+    const show = d && d !== TODAY && !(o.ct && o.ct.indexOf(d) === 0);           // pas deux fois la même date
+    return `<span class="sm" title="${o.sent ? 'Envoyée' : 'Étiquette prête, en attente de ramassage'}">${e}${show ? `<i>${esc(d)}</i>` : ''}</span>`;
   };
   const card = (o, num) => `
     <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.sent ? ' isSent' : o.label ? ' isLabel' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
