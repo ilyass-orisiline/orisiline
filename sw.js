@@ -1,6 +1,6 @@
 /* Retours Orisiline : garde le logo, la photo et la page sur le téléphone pour une ouverture instantanée.
    La page est toujours redemandée en ligne d'abord (pour recevoir les mises à jour) ; les images viennent de la mémoire. */
-const CACHE = 'retours-v8';
+const CACHE = 'retours-v9';
 const ASSETS = ['./', './index.html', './scene.webp', './logo.webp', 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n))))); self.clients.claim(); });

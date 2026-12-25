@@ -559,7 +559,7 @@ function drawHist(){
     const ok = n('ok') + n('old');
     const parts = [ok ? '✅ ' + ok : '', n('check') ? '⚠️ ' + n('check') : ''].filter(Boolean).join(' · ');
     const raw = HIST.bons && HIST.bons[g.d] || [], bons = raw.map(b => typeof b === 'string' ? b : b.ref);
-    g.list.forEach(x => { if (x.bon && !bons.includes(x.bon)) bons.push(x.bon); });
+    g.list.forEach(x => String(x.bon || '').split(' + ').forEach(r => { if (r && !bons.includes(r)) bons.push(r); }));   // « A + B » = les 2 bons du jour
     const bc = raw.reduce((a, b) => a + (b && b.colis || 0), 0), bs = raw.reduce((a, b) => a + (b && b.scanned || 0), 0);   // total du jour
     const tot = bc ? ' · ' + bs + '/' + bc + (bs === bc ? ' ✓' : bs < bc ? ' ⚠️ manque ' + (bc - bs) : ' ⚠️') : '';
     return `<div class="day"><b>${esc(dayLabel(g.d, HIST.today))}</b><span>${g.list.length} colis · ${parts}</span></div>
