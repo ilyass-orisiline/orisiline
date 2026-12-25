@@ -389,12 +389,12 @@ function draw(){
     if (o.cx) return '';
     const e = o.sent ? '🚚' : o.label ? '⏳' : ''; if (!e) return '';
     const d = o.sent ? (o.sentAt ? '' : o.sentDay) : o.label;
-    const show = d && d !== TODAY && !(o.ct && o.ct.indexOf(d) === 0);           // pas deux fois la même date
+    const show = d && d !== TODAY && !o.ct;                                     // la date est déjà à gauche (heure de confirmation)
     return `<span class="sm" title="${o.sent ? 'Envoyée' : 'Étiquette prête, en attente de ramassage'}">${e}${show ? `<i>${esc(d)}</i>` : ''}</span>`;
   };
   const card = (o, num) => `
     <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.sent ? ' isSent' : o.label ? ' isLabel' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
-      <div class="lc">${o.ct ? `<span class="tl${o.ct.length > 5 ? ' two' : ''}">${o.ct.length > 5 ? esc(o.ct).replace(' ', '<br>') : esc(o.ct)}</span>` : `<span class="num">${num}</span>`}${shipMark(o)}</div>
+      <div class="lc">${o.ct ? `<span class="tl">${esc(o.ct.length > 5 ? o.ct.split(' ')[0] : o.ct)}</span>` : `<span class="num">${num}</span>`}${shipMark(o)}</div>
       <div class="op"><div class="t" dir="auto" style="text-align:left">${esc(o.p)}</div>
         <div class="cl"><span class="nm"><bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}</div>
         ${o.edit && !o.cx ? `<div class="old old2" dir="auto">✏️ ${esc(o.edit.at)} · Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}</div>
