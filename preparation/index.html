@@ -280,10 +280,12 @@ $('vList').addEventListener('click', onCard); $('vAga').addEventListener('click'
 
 function doSortie(){
   const sk = SK; if (!sk) return;
-  $('sobtn').disabled = true; $('sobtn').textContent = '⏳ …';
-  api('sortie', TOKEN, sk).then(d => { $('sosheet').classList.add('hide'); DATA = d; draw(); })
-    .catch(e => { onErr(e); alert('Pas enregistré : ' + (e.message || e)); })
-    .finally(() => { $('sobtn').disabled = false; $('sobtn').textContent = 'Oui, elle sort'; });
+  $('sosheet').classList.add('hide');                                // tout de suite : pas d'attente
+  const o = (DATA && DATA.orders || []).find(x => x.sk === sk); if (!o || o.out) return;
+  const d = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  o.out = { at: hm, by: store.get('pn') || '' }; draw();
+  api('sortie', TOKEN, sk).then(() => setTimeout(() => load(), 1500))           // enregistré en arrière-plan
+    .catch(e => { delete o.out; draw(); onErr(e); $('upd').textContent = '⚠️ Sortie pas enregistrée — réessayez'; });
 }
 window.doSortie = doSortie;
 function api(fn, ...args){
