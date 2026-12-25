@@ -133,6 +133,12 @@
   .op .t { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; -webkit-line-clamp:unset; text-align:left; }
   .order.open .op .t { white-space:normal; overflow:visible; }
   .cl { display:flex; align-items:center; gap:4px; font-size:12px; font-weight:500; color:#7a7974; white-space:nowrap; min-width:0; margin-top:1px; overflow:hidden; }
+  .lc { flex:none; width:28px; display:flex; flex-direction:column; align-items:flex-start; gap:1px; }
+  .lc .tl, .lc .num { width:auto; }
+  .sm { font-size:12px; line-height:1.1; display:flex; flex-direction:column; }
+  .sm i { font-style:normal; font-size:9.5px; font-weight:700; color:#0D47A1; }
+  .isSent .sm i { color:#1B5E20; }
+  .pen { flex:none; font-size:11px; }
   .cl .nm { flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; min-width:44px; }
   .cl > .b, .cl > span:not(.nm) { flex:none; }
   .b { flex:none; display:inline-block; font-size:11px; font-weight:700; border-radius:999px; padding:1px 7px; margin-left:2px; line-height:1.5; }
@@ -376,13 +382,18 @@ function draw(){
   MINE = Object.keys(kept).reduce((a, k) => a.concat(Array(kept[k]).fill(k)), []); saveMine();
   const badges = o => (o._un ? '<span class="b nb">● Nouveau</span>' : '')
     + (o.cx === 'annule' ? `<span class="b cx2">✖ Annulée ${esc(o.at)}</span>` : o.cx === 'reporte' ? `<span class="b rp2">🕒 Reportée ${esc(o.at)}</span>` : '')
-    + (o.edit && !o.cx ? `<span class="b ed2" title="Modifiée à ${esc(o.edit.at)}">✏️</span>` : '')
-    + (o.label ? `<span class="b lb2" title="Étiquette prête, en attente de ramassage">⏳ ${esc(o.label)}</span>` : '')
-    + (o.sent ? `<span class="b se2" title="Envoyée">🚚${o.sentAt ? ' ' + esc(o.sentAt) : o.sentDay ? ' ' + esc(o.sentDay) : ''}</span>` : '')
+    + (o.edit && !o.cx ? `<span class="pen" title="Modifiée à ${esc(o.edit.at)}">✏️</span>` : '')
     + (o.tag && o.tag !== 'Agadir' ? `<span class="b ${esc(o.tag)}">${esc(o.tag)}</span>` : '');
+  const TODAY = (() => { const d = new Date(); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); })();
+  const shipMark = o => {                                            // ⏳ / 🚚 sous l'heure ; la date seulement si ce n'est pas aujourd'hui
+    if (o.cx) return '';
+    const e = o.sent ? '🚚' : o.label ? '⏳' : ''; if (!e) return '';
+    const d = o.sent ? (o.sentAt ? '' : o.sentDay) : o.label;
+    return `<span class="sm" title="${o.sent ? 'Envoyée' : 'Étiquette prête, en attente de ramassage'}">${e}${d && d !== TODAY ? `<i>${esc(d)}</i>` : ''}</span>`;
+  };
   const card = (o, num) => `
     <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.sent ? ' isSent' : o.label ? ' isLabel' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
-      ${o.ct ? `<span class="tl${o.ct.length > 5 ? ' two' : ''}">${o.ct.length > 5 ? esc(o.ct).replace(' ', '<br>') : esc(o.ct)}</span>` : `<span class="num">${num}</span>`}
+      <div class="lc">${o.ct ? `<span class="tl${o.ct.length > 5 ? ' two' : ''}">${o.ct.length > 5 ? esc(o.ct).replace(' ', '<br>') : esc(o.ct)}</span>` : `<span class="num">${num}</span>`}${shipMark(o)}</div>
       <div class="op"><div class="t" dir="auto" style="text-align:left">${esc(o.p)}</div>
         <div class="cl"><span class="nm"><bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}</div>
         ${o.edit && !o.cx ? `<div class="old old2" dir="auto">✏️ ${esc(o.edit.at)} · Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}</div>
