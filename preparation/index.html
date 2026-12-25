@@ -139,6 +139,9 @@
   .sm i { font-style:normal; font-size:9.5px; font-weight:700; color:#0D47A1; }
   .isSent .sm i { color:#1B5E20; }
   .pen { flex:none; font-size:11px; }
+  .sortie { flex:none; border:0; border-radius:10px; padding:7px 9px; margin-left:6px; font-size:12px; font-weight:800; line-height:1; font-family:inherit; background:#FFF1D6; color:#8A5300; }
+  .order.isOut { box-shadow:inset 3px 0 0 #F59E0B; }
+  .outl { flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; color:#8A5300; font-size:11.5px; }
   .cl .nm { flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; min-width:44px; }
   .cl > .b, .cl > span:not(.nm) { flex:none; }
   .b { flex:none; display:inline-block; font-size:11px; font-weight:700; border-radius:999px; padding:1px 7px; margin-left:2px; line-height:1.5; }
@@ -231,6 +234,10 @@
     <input type="file" id="pfile" accept="image/*" class="hide" onchange="pickPhoto(this)">
     <div class="row" style="margin-top:8px"><button class="ghost" style="flex:1" onclick="$('psheet').classList.add('hide')">Fermer</button><button class="ghost" style="flex:1;color:#C62828" id="pdel" onclick="savePhoto('')">Retirer la photo</button></div></div>
 </div>
+<div class="sheet hide" id="sosheet" onclick="if(event.target===this)this.classList.add('hide')">
+  <div class="box" style="text-align:center"><h3>🛵 Sortie de la commande ?</h3><p id="sotxt"></p>
+    <div class="row"><button class="ghost" style="flex:1" onclick="$('sosheet').classList.add('hide')">Annuler</button><button class="big" id="sobtn" style="flex:1;background:#F59E0B" onclick="doSortie()">Oui, elle sort</button></div></div>
+</div>
 <div class="sheet hide" id="sheet" onclick="if(event.target===this)this.classList.add('hide')">
   <div class="box"><h3>Se déconnecter ?</h3><p>Il faudra entrer l'identifiant et le mot de passe pour revenir.</p>
     <div class="row"><button class="ghost" style="flex:1" onclick="$('sheet').classList.add('hide')">Annuler</button><button class="danger" style="flex:1" onclick="$('sheet').classList.add('hide');doLogout()">Se déconnecter</button></div></div>
@@ -254,7 +261,15 @@ function loadMine(){ try { MINE = JSON.parse(store.get(seenKey()) || 'null'); } 
 function saveMine(){ store.set(seenKey(), JSON.stringify((MINE || []).slice(-800))); }
 function markSeen(k){ (MINE = MINE || []).push(k); saveMine(); }
 const OPEN = new Set();                                            // commandes dépliées (restent ouvertes après actualisation)
+let SK = '';
 const onCard = e => {
+  const sb = e.target.closest('.sortie');
+  if (sb) {                                                          // 🛵 Sortie → confirmation
+    e.stopPropagation(); SK = sb.dataset.sk;
+    const o = (DATA && DATA.orders || []).find(x => x.sk === SK); if (!o) return;
+    $('sotxt').innerHTML = `<b><bdi>${esc(o.n || '—')}</bdi></b><br><bdi>${esc(o.p)}</bdi><br>${esc(o.prix)} DH`;
+    $('sosheet').classList.remove('hide'); return;
+  }
   const card = e.target.closest('.order'); if (!card) return;
   seeCard(card);
   const el = card; if (!el.classList.contains('long')) return;
@@ -263,6 +278,14 @@ const onCard = e => {
 };
 $('vList').addEventListener('click', onCard); $('vAga').addEventListener('click', onCard);
 
+function doSortie(){
+  const sk = SK; if (!sk) return;
+  $('sobtn').disabled = true; $('sobtn').textContent = '⏳ …';
+  api('sortie', TOKEN, sk).then(d => { $('sosheet').classList.add('hide'); DATA = d; draw(); })
+    .catch(e => { onErr(e); alert('Pas enregistré : ' + (e.message || e)); })
+    .finally(() => { $('sobtn').disabled = false; $('sobtn').textContent = 'Oui, elle sort'; });
+}
+window.doSortie = doSortie;
 function api(fn, ...args){
   return fetch(SERVER, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({fn, args}) })
     .then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error || 'Erreur'); return j.data; });
@@ -387,28 +410,32 @@ function draw(){
   const TODAY = (() => { const d = new Date(); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); })();
   const shipMark = o => {                                            // ⏳ / 🚚 sous l'heure ; la date seulement si ce n'est pas aujourd'hui
     if (o.cx) return '';
+    if (o.tag === 'Agadir') return o.out ? '<span class="sm" title="En livraison">🛵</span>' : '';
     const e = o.sent ? '🚚' : o.label ? '⏳' : ''; if (!e) return '';
     const d = o.sent ? (o.sentAt ? '' : o.sentDay) : o.label;
     const show = d && d !== TODAY && !o.ct;                                     // la date est déjà à gauche (heure de confirmation)
     return `<span class="sm" title="${o.sent ? 'Envoyée' : 'Étiquette prête, en attente de ramassage'}">${e}${show ? `<i>${esc(d)}</i>` : ''}</span>`;
   };
   const card = (o, num) => `
-    <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.sent ? ' isSent' : o.label ? ' isLabel' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
+    <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.tag === 'Agadir' ? (o.out ? ' isOut' : '') : o.sent ? ' isSent' : o.label ? ' isLabel' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
       <div class="lc">${o.ct ? `<span class="tl">${esc(o.ct.length > 5 ? o.ct.split(' ')[0] : o.ct)}</span>` : `<span class="num">${num}</span>`}${shipMark(o)}</div>
       <div class="op"><div class="t" dir="auto" style="text-align:left">${esc(o.p)}</div>
-        <div class="cl"><span class="nm"><bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}</div>
+        <div class="cl"><span class="nm"><bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}${o.out ? `<span class="outl">· sortie ${esc(o.out.at)}${o.out.by ? ' · ' + esc(o.out.by) : ''}</span>` : ''}</div>
         ${o.edit && !o.cx ? `<div class="old old2" dir="auto">✏️ ${esc(o.edit.at)} · Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}</div>
-      <span class="price">${esc(o.prix)}<small> DH</small></span><span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      <span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag === 'Agadir' && !o.out && !o.cx && o.sk ? `<button class="sortie" data-sk="${esc(o.sk)}">🛵 Sortie</button>` : ''}<span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </div>`;
-  const sections = (arr, emptyTxt) => {
+  const sections = (arr, emptyTxt, aga) => {
     if (!arr.length) return `<div class="card empty">${emptyTxt}</div>`;
-    const groups = [
+    const groups = aga ? [
+      ['À sortir', arr.filter(o => !o.cx && !o.out)],
+      ['🛵 En livraison', arr.filter(o => !o.cx && o.out)],
+    ] : [
       ['Étranger', arr.filter(o => !o.cx && o.tag === 'Étranger')],
       ['Commandes changées', arr.filter(o => !o.cx && o.tag !== 'Étranger' && special(o.p))],
       ['Packs', arr.filter(o => !o.cx && o.tag !== 'Étranger' && !special(o.p))],
     ];
     // dans chaque section : confirmées → ⏳ en attente → 🚚 envoyées ; dans chacune, la plus récente en haut
-    const stage = o => o.sent ? 2 : o.label ? 1 : 0;
+    const stage = o => o.tag === 'Agadir' ? 0 : o.sent ? 2 : o.label ? 1 : 0;
     const yr = new Date().getFullYear(), nowMs = Date.now();
     const when = o => {
       if (o.cts) return Number(o.cts);
@@ -426,7 +453,7 @@ function draw(){
   };
   const main = list.filter(o => o.tag !== 'Agadir'), aga = list.filter(o => o.tag === 'Agadir');
   $('vList').innerHTML = sections(main, 'Aucune commande confirmée pour le moment.');
-  $('vAga').innerHTML = sections(aga, 'Aucune commande Agadir pour le moment.');
+  $('vAga').innerHTML = sections(aga, 'Aucune commande Agadir pour le moment.', true);
   // Agadir : nombre à préparer (pas envoyées, pas annulées) → onglet + bandeau
   AGA_TODO = aga.filter(o => !o.cx).length;                         // badge Agadir : toutes les commandes affichées (même 🚚) jusqu'à leur disparition à 21:00
   $('agaCnt').textContent = AGA_TODO || '';
