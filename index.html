@@ -265,6 +265,7 @@ function drawBon(){
   try { if (BON && JSON.parse(store.get('rbon') || '{}').d !== todayKey()) { BON = ''; BONS = []; } } catch(e){}   // nouveau jour → nouveau bon
   const need = !BON || bonEditing;
   $('bonBox').classList.toggle('hide', !need); $('bonSet').classList.toggle('hide', need);
+  if (need && TOKEN) setTimeout(warmOcr, 1500);                     // le lecteur se prépare pendant que l'on prend la photo
   $('bonCancel').classList.toggle('hide', !(bonEditing && BON));
   $('scanZone').classList.toggle('locked', !BON);
   if (!BON && scanning) stopCam();
@@ -302,6 +303,12 @@ function saveBon(){
 let ocrLib = null;
 function loadOcr(){ return ocrLib || (ocrLib = new Promise((ok, ko) => { const s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = () => ok(window.Tesseract); s.onerror = () => { ocrLib = null; ko(new Error('lecture indisponible')); }; document.head.appendChild(s); })); }
+/* lecteur prêt à l'avance (chargé une seule fois, gardé en mémoire) : la photo est lue tout de suite */
+let ocrWorker = null;
+function getWorker(){
+  return ocrWorker || (ocrWorker = loadOcr().then(T => T.createWorker('eng')).catch(e => { ocrWorker = null; throw e; }));
+}
+function warmOcr(){ if (!ocrWorker) getWorker().catch(() => {}); }
 /* Format Coliix : BRC-241226-0410450-99-367 (date JJMMAA, puis 7, 2 et 3 ou 4 chiffres) */
 const BON_RE = /^BRC-\d{6}-\d{7}-\d{2}-\d{3,4}$/;
 const fixOcr = t => t.replace(/[OQD]/g, '0').replace(/[IL|!]/g, '1').replace(/Z/g, '2').replace(/S/g, '5').replace(/B/g, '8').replace(/G/g, '6').replace(/T/g, '7');
@@ -334,8 +341,8 @@ function colisCount(txt){
   const codes = new Set((txt.toUpperCase().match(/\b[A-Z]{3}[0-9OIL]{11}[A-Z]{2}\b/g) || []));
   return codes.size || 0;
 }
-function shrink(file){                       // photo réduite (2000 px) : lecture plus rapide
-  return new Promise(ok => { const img = new Image(); img.onload = () => { const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+function shrink(file){                       // photo réduite (1600 px) : lecture plus rapide
+  return new Promise(ok => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     const x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(1.4)'; x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); ok(c); };
     img.onerror = () => ok(file); img.src = URL.createObjectURL(file); });
@@ -343,7 +350,7 @@ function shrink(file){                       // photo réduite (2000 px) : lectu
 function bonFromPhoto(inp){
   const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
   $('bonCands').innerHTML = ''; $('bonNote').textContent = '⏳ Lecture du numéro… (quelques secondes)'; $('bonCam').classList.add('spin');
-  Promise.all([loadOcr(), shrink(f)]).then(([T, img]) => T.recognize(img, 'eng')).then(res => {
+  Promise.all([getWorker(), shrink(f)]).then(([w, img]) => w.recognize(img)).then(res => {
     const txt = res && res.data && res.data.text || '', c = findBon(txt);
     const nm = colisCount(txt);
     if (nm) $('bonNb').value = nm;
