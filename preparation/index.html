@@ -407,6 +407,17 @@ function draw(){
       ['Commandes changées', arr.filter(o => !o.cx && o.tag !== 'Étranger' && special(o.p))],
       ['Packs', arr.filter(o => !o.cx && o.tag !== 'Étranger' && !special(o.p))],
     ];
+    // dans chaque section : confirmées → ⏳ en attente → 🚚 envoyées ; dans chacune, la plus récente en haut
+    const stage = o => o.sent ? 2 : o.label ? 1 : 0;
+    const yr = new Date().getFullYear(), nowMs = Date.now();
+    const when = o => {
+      if (o.cts) return Number(o.cts);
+      if (!o.ct) return 0;                                             // heure inconnue : en bas
+      const m = o.ct.match(/^(?:(\d{2})\/(\d{2}) )?(\d{2}):(\d{2})$/); if (!m) return 0;
+      const d = new Date(); if (m[1]) { d.setMonth(+m[2] - 1, +m[1]); if (d.getTime() > nowMs + 86400000) d.setFullYear(yr - 1); }
+      d.setHours(+m[3], +m[4], 0, 0); return d.getTime();
+    };
+    groups.forEach(x => x[1].sort((a, b) => stage(a) - stage(b) || when(b) - when(a)));
     let n = 0, h = '';
     groups.forEach(([t, g]) => { if (g.length) h += `<div class="sec">${t}</div><div class="grp">${g.map(o => card(o, ++n)).join('')}</div>`; });
     const cx = arr.filter(o => o.cx);
