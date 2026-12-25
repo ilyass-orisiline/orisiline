@@ -456,7 +456,7 @@ function draw(){
   $('vList').innerHTML = sections(main, 'Aucune commande confirmée pour le moment.');
   $('vAga').innerHTML = sections(aga, 'Aucune commande Agadir pour le moment.', true);
   // Agadir : nombre à préparer (pas envoyées, pas annulées) → onglet + bandeau
-  AGA_TODO = aga.filter(o => !o.cx).length;                         // badge Agadir : toutes les commandes affichées (même 🚚) jusqu'à leur disparition à 21:00
+  AGA_TODO = aga.filter(o => !o.cx && !o.out).length;                 // badge Agadir : seulement les commandes pas encore sorties
   $('agaCnt').textContent = AGA_TODO || '';
   // flèche seulement si le produit est coupé (ou s'il y a l'ancienne version à voir)
   document.querySelectorAll('#vList .order, #vAga .order').forEach(el => {
