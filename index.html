@@ -171,7 +171,7 @@
     <div class="card bon" id="bonBox" style="margin-bottom:12px">
       <h3>📄 Bon de retour du jour</h3>
       <p>Obligatoire avant de scanner : tapez ou prenez en photo le numéro « Bon de retour : BRC-… » écrit en haut du papier Coliix.</p>
-      <input id="bonIn" placeholder="BRC-051226-0403440-60-2076" autocapitalize="characters" onkeydown="if(event.key==='Enter'){$('bonNb').focus()}">
+      <input id="bonIn" placeholder="BRC-241226-0410450-99-367" autocapitalize="characters" onkeydown="if(event.key==='Enter'){$('bonNb').focus()}">
       <div class="row" style="margin-top:8px">
         <input id="bonNb" type="number" inputmode="numeric" min="1" placeholder="Nombre de colis (ex. 8)" onkeydown="if(event.key==='Enter'){saveBon()}">
         <button onclick="saveBon()">OK</button>
@@ -302,23 +302,28 @@ function saveBon(){
 let ocrLib = null;
 function loadOcr(){ return ocrLib || (ocrLib = new Promise((ok, ko) => { const s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = () => ok(window.Tesseract); s.onerror = () => { ocrLib = null; ko(new Error('lecture indisponible')); }; document.head.appendChild(s); })); }
-/* Format Coliix : BRC-051226-0403440-60-2076 (date JJMMAA, puis 7, 2 et 4 chiffres) */
+/* Format Coliix : BRC-241226-0410450-99-367 (date JJMMAA, puis 7, 2 et 3 ou 4 chiffres) */
+const BON_RE = /^BRC-\d{6}-\d{7}-\d{2}-\d{3,4}$/;
+const fixOcr = t => t.replace(/[OQD]/g, '0').replace(/[IL|!]/g, '1').replace(/Z/g, '2').replace(/S/g, '5').replace(/B/g, '8').replace(/G/g, '6').replace(/T/g, '7');
 function normBon(v){
   const u = String(v || '').toUpperCase().replace(/\s+/g, ' ').trim();
-  const fix = t => t.replace(/[OQD]/g, '0').replace(/[IL|!]/g, '1').replace(/Z/g, '2').replace(/S/g, '5').replace(/B/g, '8').replace(/G/g, '6').replace(/T/g, '7');
-  const digits = fix(u.replace(/^.*?BR[CG0O]?/, '')).replace(/\D/g, '');
-  if (digits.length === 19) return 'BRC-' + digits.slice(0,6) + '-' + digits.slice(6,13) + '-' + digits.slice(13,15) + '-' + digits.slice(15);
+  const rest = fixOcr(u.replace(/^.*?BR[CG0O]?/, ''));
+  // avec séparateurs : chaque groupe s'arrête au séparateur (le dernier fait 3 ou 4 chiffres, rien n'est ajouté)
+  let m = rest.match(/(\d{6})\s*[-–—_.:]\s*(\d{7})\s*[-–—_.:]\s*(\d{2})\s*[-–—_.:]\s*(\d{3,4})(?!\d)/);
+  if (m) return 'BRC-' + m.slice(1).join('-');
+  const d = rest.replace(/\D/g, '');                                // sans séparateurs : 18 ou 19 chiffres
+  if (d.length === 18 || d.length === 19) return 'BRC-' + d.slice(0,6) + '-' + d.slice(6,13) + '-' + d.slice(13,15) + '-' + d.slice(15);
   return u;
 }
 function findBon(txt){
   txt = String(txt || '').toUpperCase();
-  const out = [];
-  // 1) après « BRC » ou « BON DE RETOUR »
-  const re = /(BR[CG0O]|RETOUR\s*[:;.]?)[\s\-–—_:.]*([0-9OQDILSZBGT|!][0-9OQDILSZBGT|!\s\-–—_.]{18,34})/g; let m;
-  while ((m = re.exec(txt))) { const b = normBon('BRC' + m[2]); if (/^BRC-\d{6}-\d{7}-\d{2}-\d{4}$/.test(b) && !out.includes(b)) out.push(b); }
-  // 2) n'importe quelle suite 6-7-2-4 chiffres
-  const re2 = /(\d{6})\s*[-–—_.]\s*(\d{7})\s*[-–—_.]\s*(\d{2})\s*[-–—_.]\s*(\d{4})/g;
-  while ((m = re2.exec(txt))) { const b = 'BRC-' + m.slice(1).join('-'); if (!out.includes(b)) out.push(b); }
+  const out = [], add = b => { if (BON_RE.test(b) && !out.includes(b)) out.push(b); };
+  // 1) après « BRC » ou « BON DE RETOUR » : groupes séparés par des tirets, le dernier s'arrête au premier espace / signe
+  const re = /(BR[CG0O]|RETOUR\s*[:;.]?)[\s\-–—_:.]*([0-9OQDILSZBGT|!]{6}\s*[-–—_.]\s*[0-9OQDILSZBGT|!]{7}\s*[-–—_.]\s*[0-9OQDILSZBGT|!]{2}\s*[-–—_.]\s*[0-9OQDILSZBGT|!]{3,4})(?![0-9OQDILSZBGT|!])/g; let m;
+  while ((m = re.exec(txt))) add(normBon('BRC-' + m[2]));
+  // 2) n'importe quelle suite 6-7-2-(3 ou 4) chiffres
+  const re2 = /(\d{6})\s*[-–—_.]\s*(\d{7})\s*[-–—_.]\s*(\d{2})\s*[-–—_.]\s*(\d{3,4})(?!\d)/g;
+  while ((m = re2.exec(txt))) add('BRC-' + m.slice(1).join('-'));
   return out;
 }
 /* « Colis : 8 » (lecture souvent imparfaite : Collis, Co1is, Golis…) ; sinon on compte les codes d'envoi du tableau */
