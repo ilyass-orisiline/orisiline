@@ -373,7 +373,7 @@ function manualRefresh(){
   const b = $('rfBtn'); if (b.classList.contains('go')) return; b.classList.add('go');
   $('res').style.display = 'none'; lastCode = '';                       // efface le dernier résultat affiché
   const jobs = [refresh(true)];
-  if (!$('vHist').classList.contains('hide')) jobs.push(api('getHistory', TOKEN).then(h => { HIST = h; drawHist(); }));
+  if (!$('vHist').classList.contains('hide')) jobs.push(api('getHistory', TOKEN).then(h => { HIST = normHist(h); drawHist(); }));
   Promise.all(jobs).catch(fail).finally(() => b.classList.remove('go'));
 }
 function refresh(force){
@@ -538,7 +538,7 @@ function tab(t){
 }
 function loadHist(){
   $('hNote').textContent = HIST ? 'Mise à jour…' : 'Chargement…';
-  api('getHistory', TOKEN).then(h => { HIST = h; drawHist(); }).catch(fail);
+  api('getHistory', TOKEN).then(h => { HIST = normHist(h); drawHist(); }).catch(fail);
 }
 function dayLabel(d, today){
   const [y,m,dd] = d.split('-').map(Number), dt = new Date(y, m-1, dd);
@@ -546,6 +546,21 @@ function dayLabel(d, today){
   const diff = Math.round((td - dt) / 86400000);
   const date = String(dd).padStart(2,'0') + '/' + String(m).padStart(2,'0') + '/' + y;
   return (diff === 0 ? 'Aujourd\'hui' : diff === 1 ? 'Hier' : JOURS[dt.getDay()]) + ' ' + date;
+}
+/* Anciennes lectures : « …-3670 » enregistré sur le colis alors que le bon est « …-367 » (un 0 en trop) → même bon */
+function normHist(h){
+  (h && h.items || []).forEach(x => {
+    const day = (h.bons && h.bons[x.d] || []).filter(b => b && b.ref); if (!x.bon || !day.length) return;
+    const parts = String(x.bon).split(' + ');
+    const fixed = parts.map(r => {
+      if (day.some(b => b.ref === r) || !/0$/.test(r)) return r;
+      const b = day.find(b => b.ref === r.slice(0, -1)); if (!b) return r;
+      if (parts.length === 1) b.scanned = (b.scanned || 0) + 1;       // ce colis n'était pas compté avec son bon
+      return b.ref;
+    });
+    x.bon = fixed.filter((r, i) => fixed.indexOf(r) === i).join(' + ');
+  });
+  return h;
 }
 function drawHist(){
   if (!HIST) return;
