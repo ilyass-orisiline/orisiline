@@ -355,6 +355,7 @@ window.load = function(manual){
 
 /* Commande « changée » : tout ce qui n'est pas un pack seul (ex. « باقة الربيع🍀 », « باقة كنوز الطبيعة🎄 »).
    Pack + autre chose, plusieurs produits, CMD, ou un produit hors pack (ex. 2KG AMLOU) → changée. */
+const isLoc = o => o.tag === 'Agadir' || o.tag === 'Étranger';     // onglet 📍 Agadir (Étranger avec son badge)
 function special(p){
   p = String(p || '').replace(/[\u200b-\u200f\ufe0f]/g, '').replace(/\s+/g, ' ').trim();
   const m = p.match(/^باقة[^\p{Extended_Pictographic},+،]*\p{Extended_Pictographic}+/u);
@@ -410,19 +411,19 @@ function draw(){
   const TODAY = (() => { const d = new Date(); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); })();
   const shipMark = o => {                                            // ⏳ / 🚚 sous l'heure ; la date seulement si ce n'est pas aujourd'hui
     if (o.cx) return '';
-    if (o.tag === 'Agadir') return o.out ? '<span class="sm" title="En livraison">🛵</span>' : '';
+    if (isLoc(o)) return o.out ? '<span class="sm" title="En livraison">🛵</span>' : '';
     const e = o.sent ? '🚚' : o.label ? '⏳' : ''; if (!e) return '';
     const d = o.sent ? (o.sentAt ? '' : o.sentDay) : o.label;
     const show = d && d !== TODAY && !o.ct;                                     // la date est déjà à gauche (heure de confirmation)
     return `<span class="sm" title="${o.sent ? 'Envoyée' : 'Étiquette prête, en attente de ramassage'}">${e}${show ? `<i>${esc(d)}</i>` : ''}</span>`;
   };
   const card = (o, num) => `
-    <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${o.tag === 'Agadir' ? (o.out ? ' isOut' : '') : o.sent ? ' isSent' : o.label ? ' isLabel' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
+    <div class="order${o._new ? ' new' : ''}${o._un ? ' unseen' : ''}${o.edit && !o.cx ? ' isEdit' : ''}${isLoc(o) ? (o.out ? ' isOut' : '') : o.sent ? ' isSent' : o.label ? ' isLabel' : ''}${o.cx === 'annule' ? ' isCx' : o.cx === 'reporte' ? ' isRep' : ''}${OPEN.has(key(o)) ? ' open' : ''}" data-k="${esc(key(o))}">
       <div class="lc">${o.ct ? `<span class="tl">${esc(o.ct.length > 5 ? o.ct.split(' ')[0] : o.ct)}</span>` : `<span class="num">${num}</span>`}${shipMark(o)}</div>
       <div class="op"><div class="t" dir="auto" style="text-align:left">${esc(o.p)}</div>
         <div class="cl"><span class="nm"><bdi>${esc(o.n || '—')}</bdi></span>${badges(o)}${o.out ? `<span class="outl">· sortie ${esc(o.out.at)}${o.out.by ? ' · ' + esc(o.out.by) : ''}</span>` : ''}</div>
         ${o.edit && !o.cx ? `<div class="old old2" dir="auto">✏️ ${esc(o.edit.at)} · Avant : ${o.edit.prix !== o.prix ? esc(o.edit.prix) + ' DH · ' : ''}${o.edit.p !== o.p ? esc(o.edit.p) : 'même produit'}</div>` : ''}</div>
-      <span class="price">${esc(o.prix)}<small> DH</small></span>${o.tag === 'Agadir' && !o.out && !o.cx && o.sk ? `<button class="sortie" data-sk="${esc(o.sk)}">🛵 Sortie</button>` : ''}<span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      <span class="price">${esc(o.prix)}<small> DH</small></span>${isLoc(o) && !o.out && !o.cx && o.sk ? `<button class="sortie" data-sk="${esc(o.sk)}">🛵 Sortie</button>` : ''}<span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </div>`;
   const sections = (arr, emptyTxt, aga) => {
     if (!arr.length) return `<div class="card empty">${emptyTxt}</div>`;
@@ -435,7 +436,7 @@ function draw(){
       ['Packs', arr.filter(o => !o.cx && o.tag !== 'Étranger' && !special(o.p))],
     ];
     // dans chaque section : confirmées → ⏳ en attente → 🚚 envoyées ; dans chacune, la plus récente en haut
-    const stage = o => o.tag === 'Agadir' ? 0 : o.sent ? 2 : o.label ? 1 : 0;
+    const stage = o => isLoc(o) ? 0 : o.sent ? 2 : o.label ? 1 : 0;
     const yr = new Date().getFullYear(), nowMs = Date.now();
     const when = o => {
       if (o.cts) return Number(o.cts);
@@ -451,7 +452,7 @@ function draw(){
     if (cx.length) h += `<div class="sec">Annulées / reportées aujourd'hui</div><div class="grp">${cx.map(o => card(o, o.cx === 'annule' ? '✖' : '🕒')).join('')}</div>`;
     return h;
   };
-  const main = list.filter(o => o.tag !== 'Agadir'), aga = list.filter(o => o.tag === 'Agadir');
+  const main = list.filter(o => !isLoc(o)), aga = list.filter(isLoc);   // Étranger part aussi d'Agadir
   $('vList').innerHTML = sections(main, 'Aucune commande confirmée pour le moment.');
   $('vAga').innerHTML = sections(aga, 'Aucune commande Agadir pour le moment.', true);
   // Agadir : nombre à préparer (pas envoyées, pas annulées) → onglet + bandeau
