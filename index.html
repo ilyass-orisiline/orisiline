@@ -123,6 +123,8 @@
   .locked { opacity:.4; pointer-events:none; filter:grayscale(1); }
   .daybon { margin:-2px 2px 6px; font-size:13px; color:#1565C0; font-weight:600; }
   .daybon.miss { color:var(--mute); font-weight:400; }
+  .blist { display:flex; flex-direction:column; gap:3px; font-size:12.5px; color:#6b6a65; margin-top:6px; }
+  .blist b { color:#1d1d1f; }
 </style>
 </head>
 <body>
@@ -270,20 +272,24 @@ function drawBon(){
   $('scanZone').classList.toggle('locked', !BON);
   if (!BON && scanning) stopCam();
   $('bonVal').textContent = BON;
-  const c = curBon() || {colis: 0, scanned: 0}, n = c.scanned, t = c.colis;
+  // tous les bons du jour comptent ensemble : 2 + 4 colis = 0/6 … 6/6
+  const all = BONS.length ? BONS : [curBon() || {ref: BON, colis: 0, scanned: 0}];
+  const n = all.reduce((a, b) => a + (b.scanned || 0), 0), t = all.reduce((a, b) => a + (b.colis || 0), 0);
+  $('bonVal').textContent = all.length > 1 ? all.length + ' bons · ' + t + ' colis' : BON;
   $('bonCnt').textContent = n + '/' + t;
-  $('bonLbl').textContent = n > t ? 'scannés — plus que sur le bon !' : n === t && t ? 'scannés ✓ Bon complet' : 'scannés';
+  $('bonLbl').textContent = n > t ? 'scannés — plus que sur les bons !' : n === t && t ? 'scannés ✓ Tout est reçu' : 'scannés';
   $('bonBar').style.width = (t ? Math.min(100, n / t * 100) : 0) + '%';
   $('bonSet').querySelector('.prog').className = 'prog' + (n > t ? ' over' : n === t && t ? ' done' : '');
-  const others = BONS.filter(b => b.ref !== BON);
-  $('bonMore').innerHTML = others.length ? 'Autres bons du jour (touchez pour y passer) :<div class="obons">' + others.map(b =>
-    `<button class="${b.scanned === b.colis ? 'ok' : b.scanned > b.colis ? 'bad' : ''}" onclick="useBon('${esc(b.ref)}')"><span>${esc(b.ref)}</span><b>${b.scanned}/${b.colis}${b.scanned === b.colis ? ' ✓' : ''}</b></button>`).join('') + '</div>' : '';
+  $('bonMore').innerHTML = all.length > 1 ? '<div class="blist">' + all.map(b => `<span>📄 ${esc(b.ref)} · <b>${b.colis} colis</b></span>`).join('') + '</div>' : '';
 }
+/* le colis scanné va dans le premier bon pas encore plein (l'important : le total du jour) */
+function autoBon(){ const b = BONS.find(x => x.scanned < x.colis); return b ? b.ref : (BONS.length ? BONS[BONS.length - 1].ref : BON); }
 function useBon(ref){ BON = ref; keepBon(); drawBon(); sound('ok'); }
 function bonPlus(ref){                              // un colis de plus scanné avec ce bon (réponse instantanée)
   const b = BONS.find(x => x.ref === ref); if (!b) return;
   b.scanned++; keepBon(); drawBon();
-  if (b.scanned === b.colis) setTimeout(() => showResult({kind:'ok', title:'Bon complet ✓', code:b.ref, text:'Les ' + b.colis + ' colis de ce bon sont scannés.'}), 1200);
+  const n = BONS.reduce((a, x) => a + x.scanned, 0), t = BONS.reduce((a, x) => a + x.colis, 0);
+  if (n === t && t) setTimeout(() => showResult({kind:'ok', title:'Tout est reçu ✓', code: n + '/' + t, text:'Les ' + t + ' colis' + (BONS.length > 1 ? ' des ' + BONS.length + ' bons' : ' du bon') + ' sont scannés.'}), 1200);
 }
 function newBon(){ bonEditing = true; $('bonIn').value = ''; $('bonNb').value = ''; $('bonCands').innerHTML = ''; $('bonNote').textContent = ''; drawBon(); $('bonIn').focus(); }
 function cancelBon(){ bonEditing = false; drawBon(); }
@@ -466,7 +472,7 @@ function submit(code){
     }
     const t = TODO.find(x => codeMatch(x.c, c));
     if (t) {                                                            // colis attendu : vert tout de suite
-      TODO = TODO.filter(x => x !== t); SCANNED.add(cleanCode(t.c)); QUEUE.push({c: t.c, b: BON}); bonPlus(BON);
+      TODO = TODO.filter(x => x !== t); SCANNED.add(cleanCode(t.c)); const bb = autoBon(); QUEUE.push({c: t.c, b: bb}); bonPlus(bb);
       $('sTodo').textContent = Math.max(0, (+$('sTodo').textContent || 0) - 1);
       $('sToday').textContent = (+$('sToday').textContent || 0) + 1;
       showResult({kind:'ok', title:'Retour reçu ✓', nom:t.n, code:t.c, ville:t.v, produit:t.p, status:t.s, text:'Enregistrement dans la feuille…'});
@@ -475,7 +481,7 @@ function submit(code){
   }
   busy = true;                                                          // colis inconnu : on attend la feuille
   showResult({kind:'again', title:'Recherche…', code:code, text:''});
-  const bb = BON;
+  const bb = autoBon();
   api('scanCode', TOKEN, code, bb).then(r => { busy=false; if (r.code) SCANNED.add(cleanCode(r.code)); showResult(r); if (['ok','old','check'].includes(r.kind)) bonPlus(bb); refresh(); }).catch(e => { busy=false; fail(e); });
 }
 function sendManual(){ const v = $('manual').value; $('manual').value=''; lastCode=''; submit(v); }
@@ -552,10 +558,12 @@ function drawHist(){
     const n = k => g.list.filter(x => x.kind === k).length;
     const ok = n('ok') + n('old');
     const parts = [ok ? '✅ ' + ok : '', n('check') ? '⚠️ ' + n('check') : ''].filter(Boolean).join(' · ');
-    const bons = (HIST.bons && HIST.bons[g.d] || []).map(b => typeof b === 'string' ? b : b.ref + (b.colis ? ' · ' + b.scanned + '/' + b.colis + (b.scanned === b.colis ? ' ✓' : b.scanned < b.colis ? ' ⚠️ manque ' + (b.colis - b.scanned) : ' ⚠️') : ''));
-    g.list.forEach(x => { if (x.bon && !bons.some(b => b.indexOf(x.bon) === 0)) bons.push(x.bon); });
+    const raw = HIST.bons && HIST.bons[g.d] || [], bons = raw.map(b => typeof b === 'string' ? b : b.ref);
+    g.list.forEach(x => { if (x.bon && !bons.includes(x.bon)) bons.push(x.bon); });
+    const bc = raw.reduce((a, b) => a + (b && b.colis || 0), 0), bs = raw.reduce((a, b) => a + (b && b.scanned || 0), 0);   // total du jour
+    const tot = bc ? ' · ' + bs + '/' + bc + (bs === bc ? ' ✓' : bs < bc ? ' ⚠️ manque ' + (bc - bs) : ' ⚠️') : '';
     return `<div class="day"><b>${esc(dayLabel(g.d, HIST.today))}</b><span>${g.list.length} colis · ${parts}</span></div>
-      <div class="daybon ${bons.length ? '' : 'miss'}">📄 ${bons.length ? 'Bon de retour : ' + bons.map(esc).join(' · ') : 'Pas de bon de retour'}</div>
+      <div class="daybon ${bons.length ? '' : 'miss'}">📄 ${bons.length ? (bons.length > 1 ? 'Bons de retour : ' : 'Bon de retour : ') + bons.map(esc).join(' + ') + tot : 'Pas de bon de retour'}</div>
       <div class="card hcard"><ul>${g.list.map(x =>
         `<li><span class="dot ${x.kind === 'old' ? 'ok' : x.kind}"></span><span class="t">${esc(x.t)}</span><span class="c">${esc(x.nom || x.code)}<br><small>${x.nom ? esc(x.code) : ''}${x.ville ? ' · ' + esc(x.ville) : ''}${x.by ? ' · ' + esc(x.by) : ''}${x.kind === 'check' && x.info ? '<br><span class="k">⚠️ ' + esc(x.info) + '</span>' : ''}</small></span></li>`).join('')}</ul></div>`;
   }).join('');
